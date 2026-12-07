@@ -1,0 +1,760 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Super Admin Authorization: strictly requires a verified Firebase user whose
+    // Firestore document at admins/{uid} exists and has active == true.
+    function isAdmin() {
+      return isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    // --- Streamlined Canonical Salon Schema Helpers (PHASE 3B.3 v3) ---
+    // Exact key parity is guaranteed mathematically via `m.size() == N` plus
+    // reading/checking all N distinct keys (missing keys fail lookup; extra keys fail size()).
+    function isValidDayScheduleEntry(e, k) {
+      return e is map &&
+        e.size() == 7 &&
+        e.dayKey == k &&
+        e.isDayOff is bool &&
+        e.startMin is int &&
+        e.endMin is int &&
+        e.hasBreak is bool &&
+        e.breakStartMin is int &&
+        e.breakEndMin is int &&
+        (
+          e.isDayOff
+            ? (e.startMin == 0 && e.endMin == 0 && !e.hasBreak && e.breakStartMin == 0 && e.breakEndMin == 0)
+            : (
+                e.startMin >= 0 &&
+                e.endMin <= 1440 &&
+                e.startMin < e.endMin &&
+                (
+                  !e.hasBreak
+                    ? (e.breakStartMin == 0 && e.breakEndMin == 0)
+                    : (e.breakStartMin > e.startMin && e.breakEndMin < e.endMin && e.breakStartMin < e.breakEndMin)
+                )
+              )
+        );
+    }
+
+    function isValidSalonScheduleByDay(m) {
+      return m is map &&
+        m.size() == 7 &&
+        isValidDayScheduleEntry(m.mon, 'mon') &&
+        isValidDayScheduleEntry(m.tue, 'tue') &&
+        isValidDayScheduleEntry(m.wed, 'wed') &&
+        isValidDayScheduleEntry(m.thu, 'thu') &&
+        isValidDayScheduleEntry(m.fri, 'fri') &&
+        isValidDayScheduleEntry(m.sat, 'sat') &&
+        isValidDayScheduleEntry(m.sun, 'sun');
+    }
+
+    function isValidServiceMapSample(srv, salonId) {
+      return srv is map &&
+        srv.size() == 8 &&
+        isValidId(srv.id) &&
+        srv.salonId == salonId &&
+        isStrLen(srv.category, 1, 80) &&
+        isStrLen(srv.name, 2, 120) &&
+        srv.description is string && srv.description.size() <= 500 &&
+        srv.durationMinutes is int &&
+        srv.durationMinutes >= 10 &&
+        srv.durationMinutes <= 240 &&
+        srv.priceAzn is number &&
+        srv.priceAzn >= 1 &&
+        srv.priceAzn <= 10000 &&
+        srv.isActive is bool;
+    }
+
+    function isValidStaffMapSample(st, salonId) {
+      return st is map &&
+        st.size() == 10 &&
+        isValidId(st.id) &&
+        st.salonId == salonId &&
+        isStrLen(st.fullName, 2, 80) &&
+        isStrLen(st.role, 2, 80) &&
+        st.experienceYears is number &&
+        st.experienceYears >= 0 &&
+        st.experienceYears <= 60 &&
+        st.rating is number &&
+        st.rating >= 0 &&
+        st.rating <= 5 &&
+        st.isActive is bool &&
+        st.allowOutsideSalonHours is bool &&
+        st.qualifiedServiceIds is list &&
+        st.qualifiedServiceIds.size() <= 20 &&
+        st.scheduleByDay is map &&
+        st.scheduleByDay.size() == 7 &&
+        'mon' in st.scheduleByDay &&
+        'tue' in st.scheduleByDay &&
+        'wed' in st.scheduleByDay &&
+        'thu' in st.scheduleByDay &&
+        'fri' in st.scheduleByDay &&
+        'sat' in st.scheduleByDay &&
+        'sun' in st.scheduleByDay;
+    }
+
+    function isValidCanonicalSalonFields(d) {
+      return d.allowOutsideSalonHours is bool &&
+        d.schemaVersion == '2026-11-salon-maps-v1' &&
+        d.canonicalRevision is int &&
+        d.canonicalRevision >= 1 &&
+        isStrLen(d.canonicalFingerprint, 8, 128) &&
+        d.servicesById is map &&
+        d.servicesById.size() >= 1 &&
+        d.servicesById.size() <= 20 &&
+        d.servicesById.size() == d.services.size() &&
+        isValidServiceMapSample(d.servicesById.values()[0], d.id) &&
+        d.staffById is map &&
+        d.staffById.size() <= 20 &&
+        d.staffById.size() == d.staff.size() &&
+        (
+          d.staffById.size() == 0 ||
+          isValidStaffMapSample(d.staffById.values()[0], d.id)
+        ) &&
+        isValidSalonScheduleByDay(d.salonScheduleByDay);
+    }
+
+    function hasValidNextCanonicalRevision(nextData, prevData) {
+      return ('canonicalRevision' in prevData && prevData.canonicalRevision is int)
+        ? nextData.canonicalRevision == prevData.canonicalRevision + 1
+        : nextData.canonicalRevision == 1;
+    }
+
+    function touchesCanonicalOrSchedulingFields(nextData, prevData) {
+      return nextData.diff(prevData).affectedKeys().hasAny([
+        'services', 'staff', 'workingHours', 'allowOutsideSalonHours',
+        'servicesById', 'staffById', 'salonScheduleByDay',
+        'schemaVersion', 'canonicalRevision', 'canonicalFingerprint'
+      ]);
+    }
+
+    // 36 required keys + optional instagramHandle + optional highlights (max 38 keys)
+    function isValidSalon(d) {
+      let expectedSize = 36 + ('instagramHandle' in d ? 1 : 0) + ('highlights' in d ? 1 : 0);
+      return d is map &&
+        d.size() == expectedSize &&
+        isValidId(d.id) &&
+        isStrLen(d.slug, 2, 140) &&
+        isValidId(d.tenantId) &&
+        isValidId(d.ownerUid) &&
+        d.approvalStatus in ['pending', 'approved', 'rejected'] &&
+        d.salonType in ['barber', 'beauty', 'both'] &&
+        isStrLen(d.name, 2, 100) &&
+        d.category in ['barber', 'beauty', 'nails', 'hair', 'spa'] &&
+        isStrLen(d.categoryLabel, 2, 60) &&
+        isStrLen(d.tagline, 2, 200) &&
+        isStrLen(d.description, 10, 1500) &&
+        d.city in ['Bakı', 'Gəncə', 'Sumqayıt'] &&
+        isStrLen(d.district, 2, 80) &&
+        isStrLen(d.address, 4, 180) &&
+        isStrLen(d.businessPhone, 9, 30) &&
+        (!('instagramHandle' in d) || (d.instagramHandle is string && d.instagramHandle.size() <= 60)) &&
+        d.rating is number && d.rating >= 0 && d.rating <= 5 &&
+        d.reviewCount is number && d.reviewCount >= 0 && d.reviewCount <= 100000 &&
+        d.startingPriceAzn is number && d.startingPriceAzn >= 1 && d.startingPriceAzn <= 10000 &&
+        d.isOpenNow is bool &&
+        isStrLen(d.todayHours, 3, 40) &&
+        d.isFeatured is bool &&
+        d.coverImageKey in ['heroAtelier', 'barberLounge', 'beautyStudio', 'nailAtelier', 'spaSanctuary'] &&
+        (!('highlights' in d) || (
+          d.highlights is list &&
+          d.highlights.size() <= 10 &&
+          (d.highlights.size() == 0 || d.highlights[0] is string)
+        )) &&
+        d.workingHours is list && d.workingHours.size() >= 1 && d.workingHours.size() <= 7 && d.workingHours[0] is map &&
+        d.services is list && d.services.size() >= 1 && d.services.size() <= 20 && d.services[0] is map &&
+        (!('isActive' in d.services[0]) || d.services[0].isActive is bool) &&
+        d.staff is list && d.staff.size() <= 20 && (
+          d.staff.size() == 0 || (
+            d.staff[0] is map &&
+            (!('isActive' in d.staff[0]) || d.staff[0].isActive is bool) &&
+            (!('weeklySchedule' in d.staff[0]) || (d.staff[0].weeklySchedule is list && d.staff[0].weeklySchedule.size() <= 7))
+          )
+        ) &&
+        d.availableDates is list && d.availableDates.size() <= 14 && (d.availableDates.size() == 0 || d.availableDates[0] is string) &&
+        d.availableTimeSlots is list && d.availableTimeSlots.size() <= 20 && (d.availableTimeSlots.size() == 0 || d.availableTimeSlots[0] is string) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp &&
+        isValidCanonicalSalonFields(d);
+    }
+
+    function isValidReview(d) {
+      return d is map &&
+        d.size() == 9 &&
+        isValidId(d.id) &&
+        isValidId(d.salonId) &&
+        isValidId(d.authorUid) &&
+        isStrLen(d.authorName, 2, 80) &&
+        isStrLen(d.serviceName, 2, 120) &&
+        isStrLen(d.dateLabel, 2, 40) &&
+        d.rating is number && d.rating >= 1 && d.rating <= 5 &&
+        isStrLen(d.comment, 3, 600) &&
+        d.createdAt is timestamp;
+    }
+
+    function hhmmToMinutes(hhmm) {
+      let parts = hhmm.split(':');
+      return (int('1' + parts[0]) - 100) * 60 +
+        (int('1' + parts[1]) - 100);
+    }
+
+    function dayKeyFromDateIso(dateIso) {
+      let parts = dateIso.split('-');
+      let y = int(parts[0]);
+      let m = int('1' + parts[1]) - 100;
+      let day = int('1' + parts[2]) - 100;
+      return (y >= 2020 && m >= 1 && m <= 12 && day >= 1 && day <= 31)
+        ? ['', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][timestamp.date(y, m, day).dayOfWeek()]
+        : '';
+    }
+
+    // --- Split Booking Create Validation (PHASE 3B.3 v3) ---
+    // `/bookings/{bookingId}` validates all 24 required fields, time/bucket geometry,
+    // and proves ALL required slotLocks [startBucket..endBucket] were freshly created
+    // in THIS EXACT atomic batch for THIS EXACT bookingId (`createdAt == request.time`).
+    function isValidNewBookingTimeAndBuckets(d) {
+      let sm = d.startMinutes;
+      let em = d.endMinutes;
+      let sb = d.startBucket;
+      let eb = d.endBucket;
+      return d.size() == 24 &&
+        isValidId(d.salonId) &&
+        isStrLen(d.salonName, 2, 120) &&
+        isValidId(d.salonOwnerId) &&
+        isStrLen(d.customerName, 2, 80) &&
+        isStrLen(d.customerPhone, 9, 30) &&
+        isValidId(d.staffId) &&
+        d.staffId != 'any' &&
+        isStrLen(d.staffName, 2, 80) &&
+        d.serviceIds is list && d.serviceIds.size() >= 1 && d.serviceIds.size() <= 10 &&
+        d.serviceNames is list && d.serviceNames.size() == d.serviceIds.size() &&
+        d.serviceIds.toSet().size() == d.serviceIds.size() &&
+        d.appointmentDate is string && d.appointmentDate.size() == 10 &&
+        d.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        d.appointmentTime is string && d.appointmentTime.size() == 5 &&
+        d.appointmentTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+        d.endTime is string && d.endTime.size() == 5 &&
+        d.endTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+        d.totalDurationMinutes is int && d.totalDurationMinutes >= 10 && d.totalDurationMinutes <= 240 &&
+        d.totalPriceAzn is number && d.totalPriceAzn >= 1 && d.totalPriceAzn <= 10000 &&
+        d.note is string && d.note.size() <= 300 &&
+        sm is int && em is int && sb is int && eb is int &&
+        sm >= 0 && sm % 30 == 0 &&
+        em < 1440 && em == sm + d.totalDurationMinutes &&
+        hhmmToMinutes(d.appointmentTime) == sm &&
+        hhmmToMinutes(d.endTime) == em &&
+        sb >= 0 && sb * 30 == sm &&
+        eb <= 47 && eb >= sb && (eb - sb) <= 7 &&
+        eb * 30 < em && (eb + 1) * 30 >= em;
+    }
+
+    function isFreshLockAfter(lockPath, bookingId) {
+      let l = getAfter(lockPath).data;
+      return l.bookingId == bookingId && l.createdAt == request.time;
+    }
+
+    function hasFreshBookingSlotLock(lockPrefix, bookingId, endB, bucket) {
+      return bucket > endB || isFreshLockAfter(
+        /databases/$(database)/documents/slotLocks/$(lockPrefix + string(bucket)),
+        bookingId
+      );
+    }
+
+    function matchesAllCreatedSlotLocks(d, bookingId) {
+      let lockPrefix = d.salonId + '__' + d.staffId + '__' + d.appointmentDate + '__b';
+      let sb = d.startBucket;
+      let eb = d.endBucket;
+      return hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 1) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 2) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 3) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 4) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 5) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 6) &&
+        hasFreshBookingSlotLock(lockPrefix, bookingId, eb, sb + 7);
+    }
+
+    function isValidBookingCreateBody(bookingId) {
+      let d = request.resource.data;
+      return d is map &&
+        d.customerUid == request.auth.uid &&
+        d.id == bookingId &&
+        d.status == 'pending' &&
+        d.createdAt == request.time &&
+        d.updatedAt == request.time &&
+        isValidNewBookingTimeAndBuckets(d) &&
+        matchesAllCreatedSlotLocks(d, bookingId);
+    }
+
+    // --- Booking Update Validation ---
+    function isValidBookingUpdateFields(d) {
+      let expectedSize = 19 +
+        ('endTime' in d ? 1 : 0) +
+        ('startMinutes' in d ? 1 : 0) +
+        ('endMinutes' in d ? 1 : 0) +
+        ('startBucket' in d ? 1 : 0) +
+        ('endBucket' in d ? 1 : 0);
+      return d is map &&
+        d.size() == expectedSize &&
+        isValidId(d.id) &&
+        isValidId(d.salonId) &&
+        isStrLen(d.salonName, 2, 120) &&
+        isValidId(d.salonOwnerId) &&
+        isValidId(d.customerUid) &&
+        isStrLen(d.customerName, 2, 80) &&
+        isStrLen(d.customerPhone, 9, 30) &&
+        isValidId(d.staffId) &&
+        isStrLen(d.staffName, 2, 80) &&
+        d.serviceIds is list && d.serviceIds.size() >= 1 && d.serviceIds.size() <= 10 && d.serviceIds[0] is string &&
+        d.serviceNames is list && d.serviceNames.size() >= 1 && d.serviceNames.size() <= 10 && d.serviceNames[0] is string &&
+        d.appointmentDate is string && d.appointmentDate.size() == 10 && d.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        d.appointmentTime is string && d.appointmentTime.size() == 5 && d.appointmentTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+        d.totalDurationMinutes is number && d.totalDurationMinutes >= 10 && d.totalDurationMinutes <= 240 &&
+        d.totalPriceAzn is number && d.totalPriceAzn >= 1 && d.totalPriceAzn <= 10000 &&
+        d.note is string && d.note.size() <= 300 &&
+        d.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp &&
+        (!('endTime' in d) || (d.endTime is string && d.endTime.size() == 5 && d.endTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$'))) &&
+        (!('startMinutes' in d) || (d.startMinutes is int && d.startMinutes >= 0 && d.startMinutes < 1440)) &&
+        (!('endMinutes' in d) || (d.endMinutes is int && d.endMinutes > 0 && d.endMinutes <= 1440)) &&
+        (!('startBucket' in d) || (d.startBucket is int && d.startBucket >= 0 && d.startBucket <= 47)) &&
+        (!('endBucket' in d) || (d.endBucket is int && d.endBucket >= 0 && d.endBucket <= 47));
+    }
+
+    function hasImmutableBookingScheduleFields(i, e) {
+      return i.staffId == e.staffId &&
+        i.appointmentDate == e.appointmentDate &&
+        i.appointmentTime == e.appointmentTime &&
+        i.totalDurationMinutes == e.totalDurationMinutes &&
+        ((!('endTime' in e) && !('endTime' in i)) || ('endTime' in e && 'endTime' in i && i.endTime == e.endTime)) &&
+        ((!('startMinutes' in e) && !('startMinutes' in i)) || ('startMinutes' in e && 'startMinutes' in i && i.startMinutes == e.startMinutes)) &&
+        ((!('endMinutes' in e) && !('endMinutes' in i)) || ('endMinutes' in e && 'endMinutes' in i && i.endMinutes == e.endMinutes)) &&
+        ((!('startBucket' in e) && !('startBucket' in i)) || ('startBucket' in e && 'startBucket' in i && i.startBucket == e.startBucket)) &&
+        ((!('endBucket' in e) && !('endBucket' in i)) || ('endBucket' in e && 'endBucket' in i && i.endBucket == e.endBucket));
+    }
+
+    function isValidBookingUpdateBody() {
+      let d = request.resource.data;
+      let ex = resource.data;
+      return isValidBookingUpdateFields(d) &&
+        d.id == ex.id &&
+        d.salonId == ex.salonId &&
+        d.salonOwnerId == ex.salonOwnerId &&
+        d.customerUid == ex.customerUid &&
+        d.createdAt == ex.createdAt &&
+        d.updatedAt == request.time &&
+        hasImmutableBookingScheduleFields(d, ex) &&
+        (
+          (
+            ex.status in ['pending', 'confirmed'] &&
+            d.diff(ex).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            (
+              (ex.customerUid == request.auth.uid && d.status == 'cancelled') ||
+              (ex.salonOwnerId == request.auth.uid && d.status in ['confirmed', 'completed', 'cancelled'])
+            )
+          ) ||
+          isAdmin()
+        );
+    }
+
+    // --- Single-Pass Canonical Price & Duration + Staff/Salon Schedule Enforcement ---
+    // Executes ONLY inside Bucket 0 `/slotLocks/{lockId}` create (guaranteed required by `/bookings`).
+    // Combined encoding: durationMinutes * 100000000 + round(priceAzn * 100).
+    // Max valid sum for 10 services = 2400*1e8 + 10*10000*100 < 2.41e11; poison = -1e13 guarantees denial.
+    function checkServiceCombined(srv, expectedName, salonId) {
+      return srv is map &&
+        srv.isActive == true &&
+        srv.salonId == salonId &&
+        srv.name == expectedName &&
+        srv.durationMinutes is int &&
+        srv.durationMinutes >= 10 &&
+        srv.durationMinutes <= 240 &&
+        srv.priceAzn is number &&
+        srv.priceAzn >= 1 &&
+        srv.priceAzn <= 10000
+        ? (srv.durationMinutes * 100000000 + math.round(srv.priceAzn * 100))
+        : -10000000000000;
+    }
+
+    function serviceCombinedAt(servicesMap, ids, names, salonId, idx, count) {
+      return idx >= count
+        ? 0
+        : (
+            ids[idx] is string && ids[idx] in servicesMap
+              ? checkServiceCombined(servicesMap[ids[idx]], names[idx], salonId)
+              : -10000000000000
+          );
+    }
+
+    function isValidCanonicalServicesTotals(b, servicesMap) {
+      let ids = b.serviceIds;
+      let names = b.serviceNames;
+      let sid = b.salonId;
+      let count = ids.size();
+      let sumCombined =
+        serviceCombinedAt(servicesMap, ids, names, sid, 0, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 1, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 2, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 3, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 4, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 5, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 6, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 7, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 8, count) +
+        serviceCombinedAt(servicesMap, ids, names, sid, 9, count);
+      let expectedCombined = b.totalDurationMinutes * 100000000 + math.round(b.totalPriceAzn * 100);
+      return math.abs(b.totalPriceAzn * 100 - math.round(b.totalPriceAzn * 100)) < 0.01 &&
+        sumCombined == expectedCombined;
+    }
+
+    function isValidCanonicalShiftAndSalonHours(b, sd, st, staffDay, dayKey) {
+      let allowOutside = ('allowOutsideSalonHours' in st && st.allowOutsideSalonHours is bool)
+        ? st.allowOutsideSalonHours
+        : (('allowOutsideSalonHours' in sd) && sd.allowOutsideSalonHours == true);
+      let salonDay = sd.salonScheduleByDay[dayKey];
+      return staffDay is map &&
+        staffDay.isDayOff == false &&
+        staffDay.startMin is int &&
+        staffDay.endMin is int &&
+        b.startMinutes >= staffDay.startMin &&
+        b.endMinutes <= staffDay.endMin &&
+        !(
+          staffDay.hasBreak == true &&
+          b.startMinutes < staffDay.breakEndMin &&
+          b.endMinutes > staffDay.breakStartMin
+        ) &&
+        (
+          allowOutside ||
+          (
+            salonDay is map &&
+            salonDay.isDayOff == false &&
+            b.startMinutes >= salonDay.startMin &&
+            b.endMinutes <= salonDay.endMin
+          )
+        );
+    }
+
+    function isValidCanonicalStaffForBooking(b, sd, st, dayKey) {
+      return st is map &&
+        st.isActive == true &&
+        st.salonId == b.salonId &&
+        b.staffName == st.fullName &&
+        'qualifiedServiceIds' in st &&
+        st.qualifiedServiceIds is list &&
+        (st.qualifiedServiceIds.size() == 0 || st.qualifiedServiceIds.hasAll(b.serviceIds)) &&
+        'scheduleByDay' in st &&
+        st.scheduleByDay is map &&
+        dayKey in st.scheduleByDay &&
+        isValidCanonicalShiftAndSalonHours(b, sd, st, st.scheduleByDay[dayKey], dayKey);
+    }
+
+    function isApprovedCanonicalBookingSalon(b, salonDoc) {
+      let sd = salonDoc.data;
+      let dayKey = dayKeyFromDateIso(b.appointmentDate);
+      return sd.approvalStatus == 'approved' &&
+        sd.ownerUid == b.salonOwnerId &&
+        b.salonName == sd.name &&
+        'servicesById' in sd && sd.servicesById is map &&
+        'staffById' in sd && sd.staffById is map &&
+        'salonScheduleByDay' in sd && sd.salonScheduleByDay is map &&
+        dayKey != '' &&
+        dayKey in sd.salonScheduleByDay &&
+        b.staffId in sd.staffById &&
+        isValidCanonicalStaffForBooking(b, sd, sd.staffById[b.staffId], dayKey) &&
+        isValidCanonicalServicesTotals(b, sd.servicesById);
+    }
+
+    function isValidSlotLockAgainstBooking(l, lockId, b) {
+      return b.customerUid == request.auth.uid &&
+        b.status == 'pending' &&
+        b.createdAt == request.time &&
+        b.updatedAt == request.time &&
+        [b.id, b.salonId, b.salonOwnerId, b.staffId, b.appointmentDate, b.startMinutes, b.endMinutes] ==
+          [l.bookingId, l.salonId, l.salonOwnerId, l.staffId, l.dateIso, l.startMinutes, l.endMinutes] &&
+        l.bucketIndex >= b.startBucket &&
+        l.bucketIndex <= b.endBucket &&
+        lockId == (b.salonId + '__' + b.staffId + '__' + b.appointmentDate + '__b' + string(l.bucketIndex)) &&
+        (
+          l.bucketIndex != b.startBucket ||
+          isApprovedCanonicalBookingSalon(
+            b,
+            get(/databases/$(database)/documents/salons/$(b.salonId))
+          )
+        );
+    }
+
+    function isValidSlotLockPayload(l, lockId) {
+      return l is map &&
+        l.size() == 10 &&
+        l.id == lockId &&
+        l.createdAt == request.time &&
+        l.bucketIndex is int &&
+        isValidId(l.bookingId) &&
+        isValidSlotLockAgainstBooking(
+          l,
+          lockId,
+          getAfter(/databases/$(database)/documents/bookings/$(l.bookingId)).data
+        );
+    }
+
+    function isSlotLockDeleteAuthorized(bookingId) {
+      let bAfter = getAfter(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      return bAfter.status == 'cancelled' && (
+        bAfter.customerUid == request.auth.uid ||
+        bAfter.salonOwnerId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    function isValidSlotLockDeleteBody() {
+      let ex = resource.data;
+      return 'bookingId' in ex &&
+        isValidId(ex.bookingId) &&
+        isSlotLockDeleteAuthorized(ex.bookingId);
+    }
+
+    function isValidUserProfile(d) {
+      let expectedSize = 7 + ('phone' in d ? 1 : 0);
+      return d is map &&
+        d.size() == expectedSize &&
+        isValidId(d.uid) &&
+        isStrLen(d.displayName, 1, 80) &&
+        isStrLen(d.email, 3, 160) &&
+        d.photoURL is string && d.photoURL.size() <= 500 &&
+        (d.photoURL == '' || d.photoURL.matches('^https://.*')) &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 30)) &&
+        d.role in ['customer', 'salon_owner'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    match /salons/{salonId} {
+      allow get: if isValidId(salonId) && (
+        resource.data.approvalStatus == 'approved' ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if (
+        resource.data.approvalStatus == 'approved' ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow create: if (
+        isEmailVerified() &&
+        isValidId(salonId) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.id == salonId &&
+        request.resource.data.approvalStatus == 'pending' &&
+        request.resource.data.isFeatured == false &&
+        request.resource.data.reviewCount == 0 &&
+        request.resource.data.canonicalRevision == 1 &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        isValidSalon(request.resource.data)
+      );
+
+      allow update: if (
+        isEmailVerified() &&
+        isValidId(salonId) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        request.resource.data.tenantId == resource.data.tenantId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          (
+            resource.data.ownerUid == request.auth.uid &&
+            request.resource.data.approvalStatus == resource.data.approvalStatus &&
+            (
+              (
+                resource.data.approvalStatus == 'approved' &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'services', 'staff', 'workingHours', 'allowOutsideSalonHours',
+                  'startingPriceAzn', 'todayHours',
+                  'servicesById', 'staffById', 'salonScheduleByDay',
+                  'schemaVersion', 'canonicalRevision', 'canonicalFingerprint', 'updatedAt'
+                ]) &&
+                hasValidNextCanonicalRevision(request.resource.data, resource.data)
+              ) ||
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'name', 'salonType', 'category', 'categoryLabel', 'tagline',
+                  'description', 'city', 'district', 'address', 'businessPhone',
+                  'instagramHandle', 'startingPriceAzn', 'isOpenNow', 'todayHours',
+                  'coverImageKey', 'highlights', 'workingHours', 'services', 'staff',
+                  'allowOutsideSalonHours', 'servicesById', 'staffById', 'salonScheduleByDay',
+                  'schemaVersion', 'canonicalRevision', 'canonicalFingerprint', 'updatedAt'
+                ]) &&
+                (
+                  !touchesCanonicalOrSchedulingFields(request.resource.data, resource.data) ||
+                  hasValidNextCanonicalRevision(request.resource.data, resource.data)
+                )
+              )
+            ) &&
+            isValidSalon(request.resource.data)
+          ) ||
+          (
+            isAdmin() &&
+            (
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'approvalStatus', 'isFeatured', 'updatedAt'
+                ]) &&
+                request.resource.data.approvalStatus in ['pending', 'approved', 'rejected'] &&
+                request.resource.data.isFeatured is bool
+              ) ||
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'approvalStatus', 'isFeatured', 'services', 'staff',
+                  'workingHours', 'allowOutsideSalonHours', 'startingPriceAzn', 'todayHours',
+                  'servicesById', 'staffById', 'salonScheduleByDay',
+                  'schemaVersion', 'canonicalRevision', 'canonicalFingerprint', 'updatedAt'
+                ]) &&
+                hasValidNextCanonicalRevision(request.resource.data, resource.data) &&
+                isValidSalon(request.resource.data)
+              )
+            )
+          )
+        )
+      );
+
+      allow delete: if isAdmin() || (isEmailVerified() && isValidId(salonId) && resource.data.ownerUid == request.auth.uid);
+
+      match /reviews/{reviewId} {
+        allow get: if isValidId(salonId) && isValidId(reviewId);
+        allow list: if isValidId(salonId);
+
+        allow create: if (
+          isEmailVerified() &&
+          isValidId(salonId) &&
+          isValidId(reviewId) &&
+          request.resource.data.id == reviewId &&
+          request.resource.data.salonId == salonId &&
+          request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.createdAt == request.time &&
+          isValidReview(request.resource.data) &&
+          get(/databases/$(database)/documents/salons/$(salonId)).data.approvalStatus == 'approved'
+        );
+
+        allow update: if false;
+        allow delete: if isEmailVerified() && isValidId(salonId) && isValidId(reviewId) && (
+          resource.data.authorUid == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if (
+        isSignedIn() &&
+        isValidId(bookingId) &&
+        (resource.data.customerUid == request.auth.uid || resource.data.salonOwnerId == request.auth.uid || isAdmin())
+      );
+
+      allow list: if (
+        isSignedIn() &&
+        (resource.data.customerUid == request.auth.uid || resource.data.salonOwnerId == request.auth.uid || isAdmin())
+      );
+
+      allow create: if (
+        isEmailVerified() &&
+        isValidId(bookingId) &&
+        isValidBookingCreateBody(bookingId)
+      );
+
+      allow update: if (
+        isEmailVerified() &&
+        isValidId(bookingId) &&
+        isValidBookingUpdateBody()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    match /slotLocks/{lockId} {
+      allow get: if isSignedIn() && isValidId(lockId);
+      allow list: if isSignedIn() && (resource.data.salonOwnerId == request.auth.uid || isAdmin());
+
+      allow create: if (
+        isEmailVerified() &&
+        isValidId(lockId) &&
+        isValidSlotLockPayload(request.resource.data, lockId)
+      );
+
+      allow update: if false;
+
+      allow delete: if (
+        isEmailVerified() &&
+        isValidId(lockId) &&
+        isValidSlotLockDeleteBody()
+      );
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if (
+        isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        request.resource.data.uid == userId &&
+        request.resource.data.role == 'customer' &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        isValidUserProfile(request.resource.data)
+      );
+
+      allow update: if (
+        isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'photoURL', 'updatedAt']) &&
+        isValidUserProfile(request.resource.data)
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isEmailVerified() && isValidId(userId) && request.auth.uid == userId && isAdmin();
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

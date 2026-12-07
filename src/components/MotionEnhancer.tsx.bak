@@ -1,0 +1,323 @@
+import { useMotionPreference } from '../hooks/useMotionPreference';
+import { useEffect, useRef, useState } from 'react';
+import { useAnimate } from 'motion/react-mini';
+import { motion, useScroll, useMotionValueEvent } from 'motion/react';
+
+export const SOFT_EASE = [0.22, 1, 0.36, 1] as const;
+
+export function notifySuccess(message: string) {
+  window.dispatchEvent(new CustomEvent('sb-toast', { detail: message }));
+}
+
+export function MotionEnhancer() {
+  const [, animate] = useAnimate();
+  const reduced = useMotionPreference();
+  const { scrollYProgress, scrollY } = useScroll();
+  const [back, setBack] = useState(false);
+  const [toast, setToast] = useState('');
+
+  const seenRef = useRef(new WeakSet<Element>());
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const scrolledRef = useRef(false);
+  const backRef = useRef(false);
+
+  useMotionValueEvent(scrollY, 'change', (value) => {
+    const nextBack = value > 600;
+    if (backRef.current !== nextBack) {
+      backRef.current = nextBack;
+      setBack(nextBack);
+    }
+    const nextScrolled = value > 24;
+    if (scrolledRef.current !== nextScrolled) {
+      scrolledRef.current = nextScrolled;
+      if (!headerRef.current || !headerRef.current.isConnected) {
+        headerRef.current = document.querySelector<HTMLElement>('.sb-app-shell > header');
+      }
+      headerRef.current?.classList.toggle('sb-nav-scrolled', nextScrolled);
+    }
+  });
+
+  useEffect(() => {
+    const receive = (event: Event) => {
+      const message = (event as CustomEvent).detail;
+      if (typeof message !== 'string') return;
+      setToast(message.slice(0, 180));
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(''), 3000);
+    };
+    window.addEventListener('sb-toast', receive);
+    return () => {
+      window.removeEventListener('sb-toast', receive);
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('.sb-app-shell');
+    if (!root) return;
+    headerRef.current = root.querySelector<HTMLElement>(':scope > header');
+
+    const isCoarsePointer =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+    const seen = seenRef.current;
+    const registered = new WeakSet<Element>();
+    const timers = new Map<Element, ReturnType<typeof setTimeout>>();
+    const selector = isCoarsePointer
+      ? 'main [data-sb-hero-part]'
+      : 'main [data-sb-hero-part], main [data-sb-reveal], main article';
+    const active = new Map<HTMLElement, () => void>();
+    const watched = new Set<Element>();
+    let live = true;
+
+    function play(element: HTMLElement, kind = 'reveal', delay = 0) {
+      if (reduced || element.closest('[data-sb-motion="off"]')) return;
+      const oldOpacity = element.style.opacity;
+      const oldTransform = element.style.transform;
+      const duration =
+        kind === 'hero'
+          ? 0.55
+          : kind === 'image'
+          ? 0.65
+          : kind === 'modal'
+          ? 0.22
+          : 0.35;
+      let control: ReturnType<typeof animate> | undefined;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        control?.cancel();
+        element.style.opacity = oldOpacity;
+        element.style.transform = oldTransform;
+        active.delete(element);
+        const timer = timers.get(element);
+        if (timer) clearTimeout(timer);
+        timers.delete(element);
+      };
+      active.get(element)?.();
+      try {
+        control = animate(
+          element,
+          {
+            opacity: kind === 'image' ? [1, 1] : kind === 'reveal' ? [0.85, 1] : [0, 1],
+            transform:
+              kind === 'image'
+                ? ['scale3d(1.04, 1.04, 1)', 'scale3d(1, 1, 1)']
+                : kind === 'modal'
+                ? ['scale3d(0.96, 0.96, 1)', 'scale3d(1, 1, 1)']
+                : kind === 'reveal'
+                ? ['translate3d(0, 14px, 0)', 'translate3d(0, 0, 0)']
+                : ['translate3d(0, 18px, 0)', 'translate3d(0, 0, 0)'],
+          },
+          { duration, delay, ease: [...SOFT_EASE] }
+        );
+        active.set(element, finish);
+        timers.set(element, setTimeout(finish, (duration + delay + 0.2) * 1000));
+        void control.then(finish).catch(finish);
+      } catch {
+        finish();
+      }
+    }
+
+    const observer =
+      !reduced && !isCoarsePointer && 'IntersectionObserver' in window
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                observer?.unobserve(entry.target);
+                watched.delete(entry.target);
+                const e = entry.target as HTMLElement;
+                seen.add(e);
+                const group = e.parentElement;
+                const index =
+                  e.tagName === 'ARTICLE' && group
+                    ? [...group.children].filter((c) => c.tagName === 'ARTICLE').indexOf(e)
+                    : 0;
+                play(
+                  e,
+                  e.dataset.sbReveal ?? 'reveal',
+                  Math.min(Math.max(index, 0) * 0.06, 0.24)
+                );
+              }
+            },
+            { threshold: 0.05, rootMargin: '40px 0px' }
+          )
+        : null;
+
+    function discover(node: Element) {
+      if (node.classList.contains('sb-ripple')) return;
+      const candidates = [
+        ...(node.matches(selector) ? [node] : []),
+        ...node.querySelectorAll(selector),
+      ];
+      for (const candidate of candidates) {
+        const e = candidate as HTMLElement;
+        if (seen.has(e) || registered.has(e)) continue;
+        registered.add(e);
+        if (
+          e.closest(
+            '[role="dialog"],[role="alert"],[role="status"],[aria-live],form,button,a,label,table,[role="grid"],[role="listbox"],details:not([open])'
+          )
+        ) {
+          continue;
+        }
+        if (e.tagName !== 'ARTICLE' && e.closest('article')) continue;
+        if (e.closest('[data-sb-hero]')) {
+          if (e.dataset.sbHeroPart && !reduced) {
+            seen.add(e);
+            play(
+              e,
+              e.dataset.sbHeroPart === 'image' ? 'image' : 'hero',
+              Number(e.dataset.sbDelay ?? 0)
+            );
+          }
+          continue;
+        }
+        if (observer) {
+          watched.add(e);
+          observer.observe(e);
+        }
+      }
+    }
+
+    discover(root);
+
+    let frame = 0;
+    const queue = new Set<Element>();
+    const mutation = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes' && record.target instanceof HTMLElement) {
+          const el = record.target;
+          if (el.matches('[role="tabpanel"]')) play(el);
+          if (el.matches('details[open]')) {
+            for (const child of el.children) {
+              if (child.tagName !== 'SUMMARY') play(child as HTMLElement);
+            }
+          }
+          if (el.getAttribute('aria-invalid') === 'true') {
+            el.classList.add('sb-field-shake');
+          } else {
+            el.classList.remove('sb-field-shake');
+          }
+        }
+        for (const n of record.addedNodes) {
+          if (n instanceof Element && !n.classList.contains('sb-ripple')) {
+            queue.add(n);
+          }
+        }
+      }
+      if (queue.size === 0 || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!live) return;
+        for (const el of queue) {
+          if (!root.contains(el)) continue;
+          discover(el);
+          if (el.matches('[role="dialog"]')) {
+            const surface = el.querySelector<HTMLElement>('.sb-dialog-surface');
+            if (surface) play(surface, 'modal');
+          } else if (el.matches('[role="alert"]')) {
+            play(el as HTMLElement);
+          }
+          if (el.matches('[role="tabpanel"]')) play(el as HTMLElement);
+          el.querySelectorAll<HTMLElement>('[role="dialog"] .sb-dialog-surface').forEach((s) =>
+            play(s, 'modal')
+          );
+        }
+        queue.clear();
+        for (const el of watched) {
+          if (!root.contains(el)) {
+            observer?.unobserve(el);
+            watched.delete(el);
+          }
+        }
+        for (const [el, finish] of active) {
+          if (!root.contains(el)) finish();
+        }
+      });
+    });
+
+    mutation.observe(root, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['open', 'aria-invalid', 'data-motion-key'],
+    });
+
+    const ripple = (event: PointerEvent) => {
+      if (reduced || event.button !== 0) return;
+      const target =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>('button,[data-sb-ripple]')
+          : null;
+      if (!target || target.matches(':disabled,[aria-disabled="true"]')) return;
+      const rect = target.getBoundingClientRect();
+      const dot = document.createElement('span');
+      dot.className = 'sb-ripple';
+      dot.setAttribute('aria-hidden', 'true');
+      const size = Math.max(rect.width, rect.height) * 2;
+      Object.assign(dot.style, {
+        width: size + 'px',
+        height: size + 'px',
+        left: event.clientX - rect.left - size / 2 + 'px',
+        top: event.clientY - rect.top - size / 2 + 'px',
+      });
+      target.appendChild(dot);
+      const timer = setTimeout(() => {
+        dot.remove();
+        timers.delete(dot);
+      }, 650);
+      timers.set(dot, timer);
+    };
+
+    root.addEventListener('pointerdown', ripple, { passive: true });
+    return () => {
+      live = false;
+      observer?.disconnect();
+      mutation.disconnect();
+      cancelAnimationFrame(frame);
+      root.removeEventListener('pointerdown', ripple);
+      for (const finish of [...active.values()]) finish();
+      for (const [el, timer] of timers) {
+        clearTimeout(timer);
+        if (el.classList.contains('sb-ripple')) el.remove();
+      }
+      timers.clear();
+    };
+  }, [animate, reduced]);
+
+  return (
+    <>
+      <motion.div
+        aria-hidden="true"
+        className="sb-scroll-progress"
+        style={{ scaleX: scrollYProgress }}
+      />
+      {back && (
+        <button
+          type="button"
+          className="sb-back-top"
+          aria-label="Yuxarı qayıt"
+          onClick={() => {
+            document.querySelector('h1')?.setAttribute('tabindex', '-1');
+            (document.querySelector('h1') as HTMLElement | null)?.focus({
+              preventScroll: true,
+            });
+            window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+          }}
+        >
+          ↑
+        </button>
+      )}
+      {toast && (
+        <div role="status" className="sb-toast" key={toast}>
+          {toast}
+        </div>
+      )}
+    </>
+  );
+}

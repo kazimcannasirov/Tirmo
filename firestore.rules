@@ -1,0 +1,414 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isValidId(id) {
+      let s = id;
+      return s is string && s.size() <= 128 && s.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Super Admin Authorization: strictly requires a verified Firebase user whose
+    // Firestore document at admins/{uid} exists and has active == true.
+    // Never grants admin access based on email, localStorage, or client-editable role fields.
+    function isAdmin() {
+      return isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        'active' in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    // Owner permissions come only from the stored profile; updates cannot self-promote.
+    function isSalonOwner() {
+      return isEmailVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.uid == request.auth.uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'salon_owner';
+    }
+    function ownsBooking(data) {
+      return isSalonOwner() && data.salonOwnerId == request.auth.uid;
+    }
+
+    // Provisioned manually in Firebase Console. Neither clients nor the backend
+    // can change their own authorization. Disabling this marker revokes DB access.
+    function isBookingBackend() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/bookingBackends/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/bookingBackends/$(request.auth.uid)).data.enabled == true;
+    }
+    match /bookingBackends/{uid} {
+      allow read, write: if false;
+    }
+
+    // --- Validation Blueprints ---
+    function validSalonCategories(data) {
+      return (!('unisex' in data) || data.unisex is bool) && (
+        ('categories' in data && data.categories is list &&
+          data.categories.size() >= 1 && data.categories.size() <= 8 &&
+          data.categories.hasOnly(['barber', 'womens-hair', 'nails', 'brows-lashes',
+            'cosmetology', 'makeup-bridal', 'hair-removal', 'spa']) &&
+          data.categories.toSet().size() == data.categories.size() &&
+          data.category == data.categories[0]) ||
+        (!('categories' in data) && data.category in ['barber', 'beauty', 'nails', 'hair', 'spa'])
+      );
+    }
+    function isValidSalon(data) {
+      return validSalonCategories(data) && data.keys().hasAll([
+        'id', 'slug', 'tenantId', 'ownerUid', 'approvalStatus', 'salonType',
+        'name', 'category', 'categoryLabel', 'tagline', 'description',
+        'city', 'district', 'address', 'businessPhone', 'rating',
+        'reviewCount', 'startingPriceAzn', 'isOpenNow', 'todayHours',
+        'isFeatured', 'coverImageKey', 'workingHours', 'services', 'staff',
+        'availableDates', 'availableTimeSlots', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'tenantId', 'ownerUid', 'approvalStatus', 'salonType',
+        'name', 'category', 'categoryLabel', 'categories', 'unisex', 'tagline', 'description',
+        'city', 'district', 'address', 'businessPhone', 'instagramHandle',
+        'rating', 'reviewCount', 'startingPriceAzn', 'isOpenNow', 'todayHours',
+        'isFeatured', 'coverImageKey', 'highlights', 'workingHours',
+        'services', 'staff', 'availableDates', 'availableTimeSlots',
+        'cancellationNoticeHours', 'createdAt', 'updatedAt'
+      ]) &&
+      (!('cancellationNoticeHours' in data) || data.cancellationNoticeHours in [0, 1, 2, 6, 24]) &&
+      isValidId(data.id) &&
+      data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140 &&
+      isValidId(data.tenantId) &&
+      isValidId(data.ownerUid) &&
+      data.approvalStatus in ['pending', 'approved', 'rejected'] &&
+      data.salonType in ['barber', 'beauty', 'both'] &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+      data.categoryLabel is string && data.categoryLabel.size() >= 2 && data.categoryLabel.size() <= 60 &&
+      data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 200 &&
+      data.description is string && data.description.size() >= 10 && data.description.size() <= 1500 &&
+      data.city in ['Bakı', 'Gəncə', 'Sumqayıt'] &&
+      data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+      data.address is string && data.address.size() >= 4 && data.address.size() <= 180 &&
+      data.businessPhone is string && data.businessPhone.size() >= 9 && data.businessPhone.size() <= 30 &&
+      (!('instagramHandle' in data) || (data.instagramHandle is string && data.instagramHandle.size() <= 60)) &&
+      data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+      data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 100000 &&
+      data.startingPriceAzn is number && data.startingPriceAzn >= 1 && data.startingPriceAzn <= 10000 &&
+      data.isOpenNow is bool &&
+      data.todayHours is string && data.todayHours.size() >= 3 && data.todayHours.size() <= 40 &&
+      data.isFeatured is bool &&
+      data.coverImageKey in ['heroAtelier', 'barberLounge', 'beautyStudio', 'nailAtelier', 'spaSanctuary'] &&
+      (!('highlights' in data) || (
+        data.highlights is list &&
+        data.highlights.size() <= 10 &&
+        (data.highlights.size() == 0 || data.highlights[0] is string)
+      )) &&
+      data.workingHours is list && data.workingHours.size() >= 1 && data.workingHours.size() <= 7 && data.workingHours[0] is map &&
+      data.services is list && data.services.size() >= 1 && data.services.size() <= 20 && data.services[0] is map &&
+      (!('isActive' in data.services[0]) || data.services[0].isActive is bool) &&
+      data.staff is list && data.staff.size() <= 20 && (
+        data.staff.size() == 0 || (
+          data.staff[0] is map &&
+          (!('isActive' in data.staff[0]) || data.staff[0].isActive is bool) &&
+          (!('weeklySchedule' in data.staff[0]) || (data.staff[0].weeklySchedule is list && data.staff[0].weeklySchedule.size() <= 7))
+        )
+      ) &&
+      data.availableDates is list && data.availableDates.size() <= 14 && (data.availableDates.size() == 0 || data.availableDates[0] is string) &&
+      data.availableTimeSlots is list && data.availableTimeSlots.size() <= 20 && (data.availableTimeSlots.size() == 0 || data.availableTimeSlots[0] is string) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Authorize the usual owner path first; avoid redundant admin/backend lookups.
+    function canUpdateSalon(salonId) {
+      let data = request.resource.data;
+      let before = resource.data;
+      let changed = data.diff(before).affectedKeys();
+      return (
+        isEmailVerified() && isValidId(salonId) &&
+        data.id == before.id && data.ownerUid == before.ownerUid &&
+        data.tenantId == before.tenantId && data.createdAt == before.createdAt &&
+        data.updatedAt == request.time && (
+          (before.ownerUid == request.auth.uid && isSalonOwner() &&
+            data.approvalStatus == before.approvalStatus && (
+              (before.approvalStatus == 'approved' && changed.hasOnly([
+                'services','staff','workingHours','startingPriceAzn',
+                'todayHours','cancellationNoticeHours','updatedAt'
+              ])) || changed.hasOnly([
+                'name','salonType','category','categoryLabel','categories','unisex',
+                'tagline','description','city','district','address','businessPhone',
+                'instagramHandle','startingPriceAzn','isOpenNow','todayHours',
+                'coverImageKey','highlights','workingHours','services','updatedAt'
+              ])
+            )) ||
+          (isAdmin() && changed.hasOnly([
+            'approvalStatus', 'isFeatured', 'services', 'staff',
+            'workingHours', 'startingPriceAzn', 'todayHours', 'cancellationNoticeHours', 'updatedAt'
+          ]))
+        ) && isValidSalon(data)
+      ) || (
+        isBookingBackend() && isValidId(salonId) &&
+        changed.hasOnly(['approvalStatus','updatedAt']) &&
+        data.approvalStatus in ['approved','rejected'] && data.updatedAt == request.time
+      );
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+        'id', 'bookingId', 'salonId', 'authorUid', 'authorName', 'serviceName', 'dateLabel', 'rating', 'comment', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'bookingId', 'salonId', 'authorUid', 'authorName', 'serviceName', 'dateLabel', 'rating', 'comment', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.bookingId) &&
+      isValidId(data.salonId) &&
+      isValidId(data.authorUid) &&
+      data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+      data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 120 &&
+      data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 40 &&
+      data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+      data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 600 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'photoURL', 'phone', 'role', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.email is string && data.email.size() <= 160 &&
+      data.photoURL is string && data.photoURL.size() <= 500 &&
+      (data.photoURL == '' || data.photoURL.matches('^https://.*')) &&
+      (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+      data.role in ['customer', 'salon_owner'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Approved catalog is public; requesters can still read their own pending registration.
+    match /salons/{salonId} {
+      allow get: if isValidId(salonId) && (
+        (isSignedIn() && salonId == request.auth.uid && !exists(/databases/$(database)/documents/salons/$(salonId))) ||
+        isBookingBackend() ||
+        existing().approvalStatus == 'approved' ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow list: if (
+        isBookingBackend() ||
+        resource.data.approvalStatus == 'approved' ||
+        (isSignedIn() && resource.data.ownerUid == request.auth.uid) ||
+        isAdmin()
+      );
+
+      allow create: if (
+        isEmailVerified() &&
+        isValidId(salonId) &&
+        isValidSalon(incoming()) &&
+        incoming().id == salonId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().approvalStatus == 'pending' &&
+        incoming().isFeatured == false &&
+        incoming().reviewCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if canUpdateSalon(salonId);
+
+      allow delete: if isAdmin() || (isSalonOwner() && isValidId(salonId) && existing().ownerUid == request.auth.uid);
+
+      // Salon Reviews Subcollection
+      match /reviews/{reviewId} {
+        allow get: if isValidId(salonId) && isValidId(reviewId);
+        allow list: if isValidId(salonId);
+
+        allow create: if (
+          isEmailVerified() &&
+          isValidId(salonId) &&
+          isValidId(reviewId) &&
+          isValidReview(incoming()) &&
+          incoming().id == reviewId &&
+          incoming().bookingId == reviewId &&
+          incoming().salonId == salonId &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/salons/$(salonId)).data.approvalStatus == 'approved' &&
+          get(/databases/$(database)/documents/bookings/$(reviewId)).data.customerUid == request.auth.uid &&
+          get(/databases/$(database)/documents/bookings/$(reviewId)).data.salonId == salonId &&
+          get(/databases/$(database)/documents/bookings/$(reviewId)).data.status == 'completed'
+        );
+
+        allow update: if false;
+        allow delete: if isEmailVerified() && isValidId(salonId) && isValidId(reviewId) && (
+          existing().authorUid == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // Billing authority is exclusively the provisioned backend. No client,
+    // including an admin UI account, may change dates or erase trial history.
+    match /salonSubscriptions/{salonId} {
+      allow get: if isBookingBackend() || isAdmin() || (isSalonOwner() && resource.data.ownerUid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create, update: if isBookingBackend();
+      allow delete: if false;
+    }
+    match /trialIdentities/{key} {
+      allow read: if isBookingBackend() || isAdmin();
+      allow create: if isBookingBackend();
+      allow update, delete: if false;
+    }
+    match /paymentOrders/{orderId} {
+      allow read: if isBookingBackend() || isAdmin();
+      allow create, update: if isBookingBackend();
+      allow delete: if false;
+    }
+    match /subscriptionPayments/{paymentId} {
+      allow read: if isBookingBackend() || isAdmin();
+      allow create: if isBookingBackend();
+      allow update, delete: if false;
+    }
+
+    // Bookings Collection (PII protected: only customer, salon owner, or active admin)
+    // Only the authenticated booking backend can mutate booking records.
+    match /bookings/{bookingId} {
+      allow get: if (
+        isSignedIn() &&
+        isValidId(bookingId) &&
+        (isBookingBackend() || existing().customerUid == request.auth.uid || ownsBooking(existing()) || isAdmin())
+      );
+
+      allow list: if (
+        isSignedIn() &&
+        (isBookingBackend() || resource.data.customerUid == request.auth.uid || ownsBooking(resource.data) || isAdmin())
+      );
+
+      // Only the server-only Firebase Auth identity has write access.
+      allow create, update, delete: if isBookingBackend();
+    }
+
+    // A server-only per-salon/day revision makes legacy query reads safe
+    // across concurrent booking creates and cancellations. Created lazily.
+    match /bookingDays/{dayId} {
+      allow read, write: if isBookingBackend();
+    }
+
+    match /slotLocks/{lockId} {
+      // Public occupancy has no customer/contact/price fields; absent locks stay readable.
+      allow get: if isSignedIn() && isValidId(lockId) && (
+        !exists(/databases/$(database)/documents/slotLocks/$(lockId)) ||
+        isBookingBackend() || ownsBooking(resource.data) || isAdmin() || (
+          resource.data.keys().hasOnly(['id','bookingId','salonId','salonOwnerId',
+            'staffId','dateIso','bucketIndex','startMinutes','endMinutes','createdAt']) &&
+          get(/databases/$(database)/documents/salons/$(resource.data.salonId)).data.approvalStatus == 'approved'
+        )
+      );
+      allow list: if isSignedIn() && (isBookingBackend() || ownsBooking(resource.data) || isAdmin());
+      allow create, update, delete: if isBookingBackend();
+    }
+
+    // Private accounts: self, active admin or server reads; never a salon owner reading clients.
+    // Private, bounded avatar. Never expose profile photos through public/list reads.
+    match /users/{userId}/privateMedia/{mediaId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && mediaId == 'avatar';
+      allow create, update: if isEmailVerified() && request.auth.uid == userId && mediaId == 'avatar' &&
+        incoming().keys().hasAll(['src', 'updatedAt']) && incoming().keys().hasOnly(['src', 'updatedAt']) &&
+        incoming().src is string && incoming().src.size() <= 100000 &&
+        (incoming().src == '' || incoming().src.matches('^data:image/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$')) &&
+        incoming().updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin() || isBookingBackend());
+      allow list: if isAdmin();
+
+      allow create: if (
+        isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        (incoming().role == 'customer' || (
+          incoming().role == 'salon_owner' &&
+          !exists(/databases/$(database)/documents/salons/$(userId)) &&
+          getAfter(/databases/$(database)/documents/salons/$(userId)).data.ownerUid == userId &&
+          getAfter(/databases/$(database)/documents/salons/$(userId)).data.approvalStatus == 'pending'
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time
+      );
+
+      allow update: if (
+        isEmailVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'photoURL', 'updatedAt'])
+      );
+
+      // Only the provisioned server can grant owner role after admin approval.
+      // No account creation, demotion, admin grant, or profile-field writes here.
+      allow update: if isBookingBackend() && isValidId(userId) &&
+        existing().uid == userId && existing().role == 'customer' &&
+        incoming().role == 'salon_owner' && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // Small re-encoded photos; no Firebase Storage or changes to salon arrays.
+    match /salonMedia/{salonId}/photos/{photoId} {
+      function ownsSalon() {
+        return isSalonOwner() && get(/databases/$(database)/documents/salons/$(salonId)).data.ownerUid == request.auth.uid;
+      }
+      function validSlot() {
+        return photoId == 'cover' || photoId.matches('gallery-[1-4]') || photoId.matches('staff-[a-zA-Z0-9_-]{1,128}');
+      }
+      allow read: if isValidId(salonId) && (ownsSalon() || isAdmin() ||
+        get(/databases/$(database)/documents/salons/$(salonId)).data.approvalStatus == 'approved');
+      allow create, update: if isValidId(salonId) && validSlot() && ownsSalon() &&
+        request.resource.data.keys().hasOnly(['src','updatedAt']) &&
+        request.resource.data.updatedAt == request.time && request.resource.data.src is string &&
+        ((request.resource.data.src.size() <= 100000 && request.resource.data.src.matches('data:image/(jpeg|webp);base64,[A-Za-z0-9+/=]+')) ||
+         (request.resource.data.src.size() <= 2048 && request.resource.data.src.matches('https://[^ ]+')));
+      allow delete: if isValidId(salonId) && validSlot() && ownsSalon();
+    }
+
+    // Strictly Read-Only Super Admin Registry (provisioned manually in Firebase Console)
+    // All client writes and collection listing are denied to protect admin configuration.
+    match /admins/{userId} {
+      allow get: if isBookingBackend() || (isEmailVerified() && isValidId(userId) && request.auth.uid == userId && isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,56 @@
+.sb-ui-button {position:relative;}
+html[lang] .sb-app-shell .sb-ui-button:not([data-surface]) {--btn-bg:transparent;--btn-color:var(--text);--btn-border:rgba(31,26,23,.3);--btn-hover-bg:rgba(31,26,23,.04);--btn-hover-border:var(--text);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;gap:10px;box-sizing:border-box;min-width:44px;max-width:100%;height:44px;min-height:44px;padding:0 20px;border:1.5px solid var(--btn-border);border-radius:var(--radius-pill);background:var(--btn-bg);color:var(--btn-color);font-family:var(--font-sans);font-size:15px;font-weight:600;line-height:1;white-space:nowrap;text-align:center;text-decoration:none;cursor:pointer;transition:transform 150ms ease,background-color 150ms ease,border-color 150ms ease;}
+html[lang] .sb-app-shell .sb-ui-button[data-size=md]:not([data-surface]) {height:48px;min-height:48px;padding-inline:24px;}
+html[lang] .sb-app-shell .sb-ui-button[data-size=lg]:not([data-surface]) {height:52px;min-height:52px;padding-inline:28px;font-size:16px;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=primary]:not([data-surface]) {--btn-bg:#1F1A17;--btn-color:#fff;--btn-border:transparent;--btn-hover-bg:#3A312B;--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=ghost]:not([data-surface]) {--btn-border:transparent;--btn-hover-border:transparent;--btn-hover-bg:rgba(31,26,23,.06);}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=danger]:not([data-surface]) {--btn-bg:#A63A3A;--btn-color:#fff;--btn-border:transparent;--btn-hover-bg:#8C2F2F;--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=danger-ghost]:not([data-surface]) {--btn-color:#A63A3A;--btn-border:rgba(166,58,58,.35);--btn-hover-bg:#F7E1E1;--btn-hover-border:#A63A3A;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=success]:not([data-surface]) {--btn-bg:#2F5D4A;--btn-color:#fff;--btn-border:transparent;--btn-hover-bg:#264C3D;--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-inverse]:not([data-surface]) {--btn-color:#fff;--btn-border:rgba(255,255,255,.5);--btn-hover-bg:rgba(255,255,255,.08);--btn-hover-border:#fff;}
+html[lang] .sb-app-shell .sb-ui-button[data-inverse][data-variant=primary]:not([data-surface]) {--btn-bg:#fff;--btn-color:#1F1A17;--btn-border:transparent;--btn-hover-bg:#F4EEE7;--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-inverse][data-variant=ghost]:not([data-surface]) {--btn-border:transparent;--btn-hover-border:transparent;}
+.sb-ui-button-content {display:inline-flex;align-items:center;justify-content:center;gap:10px;}
+html[lang] .sb-app-shell .sb-ui-button[data-full-width] {width:100%;}
+html[lang] .sb-app-shell .sb-ui-button[data-icon-only]:not([data-surface]) {width:44px;min-width:44px;height:44px;min-height:44px;padding:0;}
+.sb-ui-button:not([data-surface]) > svg,.sb-ui-button-content > svg {width:18px;height:18px;flex-shrink:0;stroke-width:2;}
+html[lang] .sb-app-shell .sb-ui-button:focus-visible {outline:2px solid #7A5C45;outline-offset:3px;}
+html[lang] .sb-app-shell .sb-ui-button:not(:disabled):not([aria-disabled=true]):active {transform:scale(.98);}
+html[lang] .sb-app-shell .sb-ui-button:disabled,html[lang] .sb-app-shell .sb-ui-button[aria-disabled=true] {opacity:.45;cursor:not-allowed;}
+.sb-ui-button-spinner {position:absolute;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sb-ui-spin .8s ease infinite;}
+@keyframes sb-ui-spin {to{transform:rotate(360deg)}}
+@media(hover:hover) and (pointer:fine){html[lang] .sb-app-shell .sb-ui-button:not([data-surface]):not(:disabled):not([aria-disabled=true]):hover {background:var(--btn-hover-bg);border-color:var(--btn-hover-border);}html[lang] .sb-app-shell .sb-ui-button:not(:disabled):not([aria-disabled=true]):hover .lucide-arrow-right {transform:translateX(3px);transition:transform 150ms ease;}}
+@media(max-width:480px){[data-button-group] {gap:12px;flex-wrap:wrap;}[data-button-group] > .sb-ui-button:not([data-icon-only]):not([data-surface]) {width:100%;flex-basis:100%;}[data-button-group] > .sb-ui-button[data-variant=primary] {order:-1;}}
+@media(prefers-reduced-motion:reduce){html[lang] .sb-app-shell .sb-ui-button,.sb-ui-button-spinner {transition:none!important;animation:none!important;}html[lang] .sb-app-shell .sb-ui-button:hover .lucide-arrow-right {transform:none!important;}}
+/* Preserve responsive visibility utilities when replacing native controls. */
+html[lang] .sb-app-shell .sb-ui-button.hidden {display:none!important;}
+@media(min-width:640px){html[lang] .sb-app-shell .sb-ui-button.sm\:inline-flex {display:inline-flex!important;}html[lang] .sb-app-shell .sb-ui-button.sm\:hidden {display:none!important;}}
+@media(min-width:1024px){html[lang] .sb-app-shell .sb-ui-button.lg\:inline-flex {display:inline-flex!important;}html[lang] .sb-app-shell .sb-ui-button.lg\:hidden {display:none!important;}}
+@media(min-width:1280px){html[lang] .sb-app-shell .sb-ui-button.xl\:inline-flex {display:inline-flex!important;}}
+@media(min-width:1536px){html[lang] .sb-app-shell .sb-ui-button.\32xl\:hidden {display:none!important;}}
+.sb-ui-button:not([data-surface]) svg.lucide {width:18px;height:18px;flex-shrink:0;stroke-width:2;}
+.sb-ui-button[data-icon-only] .lucide-trash-2 {color:#A63A3A;}
+.sb-ui-button[data-surface] {min-height:44px;}
+.sb-ui-button[data-surface]:not(.sb-calendar-day) {min-width:44px;}
+.sb-ui-button:not([data-surface]) svg.lucide {color:inherit;}
+html[lang] .sb-app-shell .sb-ui-button:is([data-variant=primary],[data-variant=ghost],[data-variant=danger],[data-variant=success]):not([data-surface]) {border-width:0;}
+.sb-ui-button[data-surface] > .sb-ui-button-content {display:flex;flex-direction:inherit;align-items:inherit;justify-content:inherit;gap:inherit;width:100%;}
+
+[data-button-group] {flex-wrap:wrap;gap:12px;}
+@media(max-width:480px){[data-button-group][role=group] > .sb-ui-button[data-variant=primary] {order:0;}}
+/* Current design tokens override former literal button colors. */
+html[lang] .sb-app-shell .sb-ui-button:not([data-surface]){--btn-color:var(--text);--btn-border:var(--line);--btn-hover-border:var(--ink);--btn-hover-bg:var(--bg-sand);transition:transform var(--motion-fast) var(--motion-ease),opacity var(--motion-fast) var(--motion-ease);}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=primary]:not([data-surface]){--btn-bg:var(--ink);--btn-color:var(--bg-soft);--btn-border:transparent;--btn-hover-bg:var(--text);--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=secondary]:not([data-surface]){--btn-border:var(--ink);}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=ghost]:not([data-surface]){--btn-border:transparent;--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=danger]:not([data-surface]){--btn-bg:var(--error);--btn-color:var(--bg-soft);--btn-hover-bg:var(--error);--btn-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=danger-ghost]:not([data-surface]){--btn-color:var(--error);--btn-border:var(--error);--btn-hover-bg:var(--danger-bg);}
+html[lang] .sb-app-shell .sb-ui-button[data-variant=success]:not([data-surface]){--btn-bg:var(--success);--btn-color:var(--bg-soft);--btn-border:transparent;--btn-hover-bg:var(--success);}
+html[lang] .sb-app-shell .sb-ui-button[data-inverse][data-variant=primary]:not([data-surface]){--btn-bg:var(--bg-soft);--btn-color:var(--ink);--btn-hover-bg:var(--bg);--btn-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button[data-inverse][data-variant=secondary]:not([data-surface]),html[lang] .sb-app-shell .sb-ui-button[data-inverse][data-variant=ghost]:not([data-surface]){--btn-bg:transparent;--btn-color:var(--bg-soft);--btn-border:var(--bg-soft);--btn-hover-bg:transparent;--btn-hover-border:var(--bg-soft);}
+html[lang] .sb-app-shell .sb-ui-button[data-inverse][data-variant=ghost]:not([data-surface]){--btn-border:transparent;--btn-hover-border:transparent;}
+html[lang] .sb-app-shell .sb-ui-button:not(:disabled):not([aria-disabled=true]):active{transform:scale(.95);}
+html[lang] .sb-app-shell .sb-category-tab:active{transform:scale(.98);}
+@media(prefers-reduced-motion:reduce){html[lang] .sb-app-shell .sb-ui-button:active{transform:none!important;}}
+
+html[lang] .sb-app-shell .sb-ui-button:focus-visible{outline-color:var(--ink);}

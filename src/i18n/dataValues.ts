@@ -1,0 +1,28 @@
+// Canonical storage and parser values; language changes must never rewrite them.
+export const DATA = {
+  "d6e8d5200b3": "Salon sahibi",
+  "dc5aa0ebd66": "Bakı",
+  "d619b2d380e": "Gəncə",
+  "d161ea2124b": "Sumqayıt",
+  "d06c0b90642": "Əsas xidmət",
+  "d9167f4b20e": "SalonBook İstifadəçisi",
+  "d268a147dd0": "Müştəri",
+  "d82c36860a3": "Salon xidməti",
+  "d20b5d7376c": "SalonBook Müştərisi",
+  "d52a3e877dd": "hər gün",
+  "d631f9d704e": "İstirahət günü",
+  "d5815ff7e0f": "Şəffaf AZN qiymət cədvəli",
+  "d273b7ae0a1": "Fərdi müştəri yanaşması və steril xidmət mühiti",
+  "d974cf32ff8": "bütün həftə",
+  "d399ba3fe18": "Bazar ertəsi",
+  "d8e835dbe84": "Çərşənbə axşamı",
+  "d477a8e04ec": "Çərşənbə",
+  "dc6ffe6e3f6": "Cümə axşamı",
+  "ddd43cdfb02": "Cümə",
+  "d22a9f6c8a6": "Şənbə",
+  "d8661304e41": "Gün {{v0}}",
+  "d5a1bc33d9f": "Peşəkar salon xidməti.",
+  "d25e5c638d7": "Ç.a",
+  "d4b65a7b8ad": "Ç",
+  "dd31ba5006a": "Ş"
+} as const;

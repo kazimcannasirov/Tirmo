@@ -1,0 +1,118 @@
+[
+  {
+    "file": ".env.example",
+    "change": "modified"
+  },
+  {
+    "file": "AI_STUDIO_PUBLISH_AZ.md",
+    "change": "added"
+  },
+  {
+    "file": "FREE_SETUP_AZ.md",
+    "change": "added"
+  },
+  {
+    "file": "README.md",
+    "change": "modified"
+  },
+  {
+    "file": "RELEASE_AZ.md",
+    "change": "added"
+  },
+  {
+    "file": "TEST_RESULTS.md",
+    "change": "added"
+  },
+  {
+    "file": "TRANSACTION_FIX_NOTES.md",
+    "change": "added"
+  },
+  {
+    "file": "bun.lock",
+    "change": "modified"
+  },
+  {
+    "file": "firebase.json",
+    "change": "modified"
+  },
+  {
+    "file": "firestore.rules",
+    "change": "modified"
+  },
+  {
+    "file": "package-lock.json",
+    "change": "added"
+  },
+  {
+    "file": "package.json",
+    "change": "modified"
+  },
+  {
+    "file": "scripts/checkBackend.ts",
+    "change": "added"
+  },
+  {
+    "file": "scripts/setupBackend.ts",
+    "change": "added"
+  },
+  {
+    "file": "scripts/start.mjs",
+    "change": "added"
+  },
+  {
+    "file": "server/app.ts",
+    "change": "added"
+  },
+  {
+    "file": "server/bookings.ts",
+    "change": "added"
+  },
+  {
+    "file": "server/firebaseRest.ts",
+    "change": "added"
+  },
+  {
+    "file": "server/firestoreClient.ts",
+    "change": "added"
+  },
+  {
+    "file": "server/tsconfig.json",
+    "change": "added"
+  },
+  {
+    "file": "server.ts",
+    "change": "added"
+  },
+  {
+    "file": "src/firebase.ts",
+    "change": "modified"
+  },
+  {
+    "file": "src/services/bookingApi.ts",
+    "change": "added"
+  },
+  {
+    "file": "src/services/salonService.ts",
+    "change": "modified"
+  },
+  {
+    "file": "src/utils/bookingEngine.test.ts",
+    "change": "modified"
+  },
+  {
+    "file": "tests/day-guard-probe.ts",
+    "change": "added"
+  },
+  {
+    "file": "tests/free-booking.test.mjs",
+    "change": "added"
+  },
+  {
+    "file": "tests/start-free-api.ts",
+    "change": "added"
+  },
+  {
+    "file": "tsconfig.json",
+    "change": "modified"
+  }
+]

@@ -1,0 +1,624 @@
+{
+  "entities": {
+    "Salon": {
+      "title": "Salon",
+      "description": "Independent barbershop, beauty salon, or combined studio registered on SalonBook.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128,
+          "description": "Unique salon identifier."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "URL-friendly salon slug."
+        },
+        "tenantId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128,
+          "description": "Multi-tenant identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the authenticated salon owner."
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ],
+          "description": "Moderation status; all new registrations start as pending."
+        },
+        "salonType": {
+          "type": "string",
+          "enum": [
+            "barber",
+            "beauty",
+            "both"
+          ],
+          "description": "Primary business classification (barbershop, beauty salon, or both)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Public display name of the salon."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "barber",
+            "womens-hair",
+            "nails",
+            "brows-lashes",
+            "cosmetology",
+            "makeup-bridal",
+            "hair-removal",
+            "spa",
+            "beauty",
+            "hair"
+          ],
+          "description": "Primary catalog category key."
+        },
+        "categoryLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Azerbaijani label for the salon type/category."
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Short salon summary."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500,
+          "description": "Detailed salon description."
+        },
+        "city": {
+          "type": "string",
+          "enum": [
+            "Bakı",
+            "Gəncə",
+            "Sumqayıt"
+          ],
+          "description": "City in Azerbaijan."
+        },
+        "district": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "District or neighborhood."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180,
+          "description": "Public storefront street address."
+        },
+        "businessPhone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 30,
+          "description": "Public business contact phone number."
+        },
+        "instagramHandle": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional public Instagram handle."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Average rating from 0 to 5."
+        },
+        "reviewCount": {
+          "type": "number",
+          "description": "Total number of customer reviews."
+        },
+        "startingPriceAzn": {
+          "type": "number",
+          "description": "Lowest service price in AZN."
+        },
+        "isOpenNow": {
+          "type": "boolean",
+          "description": "Current open status."
+        },
+        "todayHours": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Summary of primary working hours."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether the salon is featured (system/admin managed)."
+        },
+        "coverImageKey": {
+          "type": "string",
+          "enum": [
+            "heroAtelier",
+            "barberLounge",
+            "beautyStudio",
+            "nailAtelier",
+            "spaSanctuary"
+          ],
+          "description": "Asset key for cover photo."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Up to 10 salon highlights."
+        },
+        "workingHours": {
+          "type": "array",
+          "description": "Structured weekly working hours schedule."
+        },
+        "services": {
+          "type": "array",
+          "description": "1 to 20 offered services including id, salonId, category, name, description, durationMinutes, priceAzn, and isActive boolean."
+        },
+        "staff": {
+          "type": "array",
+          "description": "Up to 20 specialist profiles including id, salonId, fullName, role, experienceYears, rating, isActive boolean, and weeklySchedule (7-day working hours, breaks, and days off)."
+        },
+        "availableDates": {
+          "type": "array",
+          "description": "Up to 14 selectable ISO date strings."
+        },
+        "availableTimeSlots": {
+          "type": "array",
+          "description": "Up to 20 selectable time slot strings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "barber",
+              "womens-hair",
+              "nails",
+              "brows-lashes",
+              "cosmetology",
+              "makeup-bridal",
+              "hair-removal",
+              "spa"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "description": "Catalog categories. Optional on legacy documents; normalized when read."
+        },
+        "unisex": {
+          "type": "boolean",
+          "description": "Unisex / Ailəvi flag, independent of catalog categories."
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "tenantId",
+        "ownerUid",
+        "approvalStatus",
+        "salonType",
+        "name",
+        "category",
+        "categoryLabel",
+        "tagline",
+        "description",
+        "city",
+        "district",
+        "address",
+        "businessPhone",
+        "rating",
+        "reviewCount",
+        "startingPriceAzn",
+        "isOpenNow",
+        "todayHours",
+        "isFeatured",
+        "coverImageKey",
+        "workingHours",
+        "services",
+        "staff",
+        "availableDates",
+        "availableTimeSlots",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Customer appointment booking for a specific salon.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "salonId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "salonName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "salonOwnerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "customerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 30
+        },
+        "staffId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "staffName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "serviceIds": {
+          "type": "array"
+        },
+        "serviceNames": {
+          "type": "array"
+        },
+        "appointmentDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "appointmentTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 10
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 10
+        },
+        "startMinutes": {
+          "type": "number"
+        },
+        "endMinutes": {
+          "type": "number"
+        },
+        "startBucket": {
+          "type": "number"
+        },
+        "endBucket": {
+          "type": "number"
+        },
+        "totalDurationMinutes": {
+          "type": "number"
+        },
+        "totalPriceAzn": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "confirmed",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "salonId",
+        "salonName",
+        "salonOwnerId",
+        "customerUid",
+        "customerName",
+        "customerPhone",
+        "staffId",
+        "staffName",
+        "serviceIds",
+        "serviceNames",
+        "appointmentDate",
+        "appointmentTime",
+        "endTime",
+        "startMinutes",
+        "endMinutes",
+        "startBucket",
+        "endBucket",
+        "totalDurationMinutes",
+        "totalPriceAzn",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Deterministic 30-minute conflict lock document preventing double-bookings without exposing customer PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "bookingId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "salonId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "salonOwnerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "staffId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "dateIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "bucketIndex": {
+          "type": "number"
+        },
+        "startMinutes": {
+          "type": "number"
+        },
+        "endMinutes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "salonId",
+        "salonOwnerId",
+        "staffId",
+        "dateIso",
+        "bucketIndex",
+        "startMinutes",
+        "endMinutes",
+        "createdAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified customer review on an approved salon profile.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "salonId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "salonId",
+        "authorUid",
+        "authorName",
+        "serviceName",
+        "dateLabel",
+        "rating",
+        "comment",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing customer contact details.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Profile avatar URL from Firebase Authentication or empty string."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "customer",
+            "salon_owner"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Platform Super Admin membership document provisioned manually by the project owner in Firebase Console.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Must be true to grant Super Admin authorization in Firestore Security Rules."
+        },
+        "assignedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "active"
+      ]
+    }
+  },
+  "firestore": {
+    "/salons/{salonId}": {
+      "schema": {
+        "$ref": "#/entities/Salon"
+      },
+      "description": "Registered salons; public directory reads only approved salons while owners can read and edit their own permitted business fields, and active admins can approve or reject applications."
+    },
+    "/salons/{salonId}/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/Review"
+      },
+      "description": "Customer reviews tied to an approved salon document."
+    },
+    "/bookings/{bookingId}": {
+      "schema": {
+        "$ref": "#/entities/Booking"
+      },
+      "description": "Appointment bookings visible only to the booking customer, the salon owner, or an active admin."
+    },
+    "/slotLocks/{lockId}": {
+      "schema": {
+        "$ref": "#/entities/SlotLock"
+      },
+      "description": "Deterministic 30-minute time-slot locks atomically paired with bookings via Firestore transactions and security rules; stores zero customer PII so public availability reads remain safe."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile and contact details accessible only by the owner or an active admin."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRole"
+      },
+      "description": "Strictly read-only Super Admin registry provisioned manually in Firebase Console; all client writes and collection listing are denied."
+    }
+  }
+}

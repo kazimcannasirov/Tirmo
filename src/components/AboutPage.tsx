@@ -1,0 +1,15 @@
+import {SalonBookLogo} from './SalonBookLogo';
+import {useRef,useState} from 'react';
+import {CalendarDays,UserRound,HelpCircle,Search,X} from 'lucide-react';
+import {Button} from './ui/Button.jsx';
+import {LanguageSwitcher} from './LanguageSwitcher';
+import {LandingFaq} from './LandingDetails';
+import {useFirebase} from '../context/FirebaseContext';
+import {useSiteLanguage} from '../i18n/react';
+import {useModalScrollLock} from '../hooks/useModalScrollLock';
+import {tx} from '../i18n/core';
+import type {AppView} from '../types/salon';
+export function AboutPage({onNavigate}:{onNavigate:(view:AppView)=>void}){
+ useSiteLanguage();const {user}=useFirebase();const dialog=useRef<HTMLDialogElement>(null);const [legal,setLegal]=useState<'privacy'|'terms'>('privacy');const [legalOpen,setLegalOpen]=useState(false);useModalScrollLock(legalOpen);
+ return <div className={user?'sk-customer-layout sk-help-layout':'sk-page sk-public-help'}>{user&&<aside className="sk-customer-sidebar"><button type="button" className="sk-brand" onClick={()=>onNavigate({name:'home'})}><SalonBookLogo size="sm"/></button><nav><Button variant="ghost" iconLeft={Search} onClick={()=>onNavigate({name:'directory'})}>{tx('nav.m89034ad216')}</Button><Button variant="ghost" iconLeft={CalendarDays} onClick={()=>onNavigate({name:'customerProfile',tab:'bookings'})}>{tx('account.mfe1e63ffb9')}</Button><Button variant="ghost" iconLeft={UserRound} onClick={()=>onNavigate({name:'customerProfile'})}>{tx('common.m6f229e7ae2')}</Button><Button variant="ghost" iconLeft={HelpCircle} aria-current="page">{tx('sketch.help')}</Button></nav></aside>}<div className="sk-help-main"><header className="sk-customer-topbar"><h1>{tx('sketch.helpDescription')}</h1><LanguageSwitcher/></header><div className="sk-help-content"><div><section className="sk-white-panel sk-help-faq"><LandingFaq/></section><section id="how-it-works" className="sk-white-panel"><h2>{tx('discovery.howTitle')}</h2><ol className="sk-help-steps">{[0,1,2].map(i=><li key={i}><span>0{i+1}</span><div><h3>{tx('discovery.step'+i)}</h3><p>{tx('landing.stepText'+i)}</p></div></li>)}</ol></section><section id="salon-owners" className="sk-white-panel"><h2>{tx('landing.ownerLabel')}</h2><p>{tx('forest.description')}</p><Button variant="primary" onClick={()=>onNavigate({name:'registerSalon'})}>{tx('nav.m776d1595ef')}</Button></section></div><aside className="sk-white-panel"><h2>{tx('closing.legal')}</h2>{(['privacy','terms'] as const).map(kind=><Button key={kind} variant="secondary" onClick={()=>{setLegal(kind);dialog.current?.showModal();setLegalOpen(true);}}>{tx('closing.'+kind)}</Button>)}</aside></div></div><dialog ref={dialog} className="sk-legal-dialog" onClose={()=>setLegalOpen(false)} aria-labelledby="sk-legal-title"><div><h2 id="sk-legal-title">{tx('closing.'+legal)}</h2><Button variant="ghost" iconOnly iconLeft={X} aria-label={tx('ownerPanel.closeMenu')} onClick={()=>dialog.current?.close()}/></div>{Array.from({length:legal==='terms'?3:4},(_,i)=><p key={i}>{tx('legalContent.'+legal+'.'+i)}</p>)}</dialog></div>;
+}
