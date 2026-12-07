@@ -1,4 +1,6 @@
 {
+  "salonPhotoMissing": "Salon henüz fotoğraf yüklemedi.",
+  "discoveryRefresh": {"eyebrow":"Kendinize zaman ayırın","headlineSalon":"Size uygun salon.","headlineTime":"Size uygun saat.","guest":"Hesap oluşturmadan salonlara göz atabilirsiniz.","featured":"Salonları keşfedin","viewSalon":"Salona bak","catalog":"Salon kataloğu","catalogTitle":"Bir sonraki randevunuz burada başlıyor","catalogDescription":"Hizmete ve konuma göre size uygun salonu bulun.","approvedOnly":"Yalnızca onaylı salonlar"},
   "common": {
     "mdf0e06e774": "Sayfa yükleniyor…",
     "m12614bc0f7": "Salon bilgileri yükleniyor...",

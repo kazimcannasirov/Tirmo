@@ -14,8 +14,7 @@ export function validLanguage(value: unknown): value is Language { return LANGUA
 export function initialLanguage(): Language {
   if (typeof window === 'undefined') return 'az';
   try { const saved = readMigratedStorage('local',STORAGE_KEYS.language,LEGACY_STORAGE_KEYS.language); if (validLanguage(saved)) return saved; } catch { /* Storage may be disabled. */ }
-  const detected = window.navigator.language?.split('-')[0].toLowerCase();
-  return validLanguage(detected) ? detected : 'az';
+  return 'az';
 }
 export const i18n = i18next.createInstance();
 void i18n.init({resources:{az:{translation:az},en:{translation:en},ru:{translation:ru},tr:{translation:tr}},lng:initialLanguage(),fallbackLng:'az',supportedLngs:LANGUAGES,initAsync:false,interpolation:{escapeValue:false,defaultVariables:{brand:BRAND_NAME}},returnNull:false,saveMissing:true,missingKeyHandler:(_languages,_namespace,key)=>{if(typeof window!=='undefined'&&(import.meta as ImportMeta & {env?:{DEV?:boolean}}).env?.DEV)console.warn('['+BRAND_NAME+' i18n] Missing key:',key);}});

@@ -29,12 +29,15 @@ export function useSalonPhotos(salonId: string, full = false, enabled = true) {
     () => enabled ? getCachedSalonPhotos(salonId, full) ?? EMPTY_PHOTOS : EMPTY_PHOTOS
   );
   const [error, setError] = useState('');
+  const requestKey = JSON.stringify([salonId, full, scope]);
+  const [resolvedKey, setResolvedKey] = useState<string|null>(null);
 
   useEffect(() => {
     let live = true;
     let request = 0;
 
     const cached = enabled ? getCachedSalonPhotos(salonId, full) : undefined;
+    setResolvedKey(cached ? requestKey : null);
     if (cached) {
       setPhotos((prev) => (shallowEqualRecord(prev, cached) ? prev : cached));
       setError('');
@@ -52,6 +55,7 @@ export function useSalonPhotos(salonId: string, full = false, enabled = true) {
           if (live && current === request) {
             setPhotos((prev) => (shallowEqualRecord(prev, p) ? prev : p));
             setError('');
+            setResolvedKey(requestKey);
           }
         })
         .catch(() => {
@@ -73,7 +77,7 @@ export function useSalonPhotos(salonId: string, full = false, enabled = true) {
       live = false;
       window.removeEventListener('salon-media-changed', changed);
     };
-  }, [salonId, full, enabled, scope]);
+  }, [salonId, full, enabled, requestKey]);
 
-  return { photos, error };
+  return { photos, error, ready: enabled && resolvedKey === requestKey && !error };
 }

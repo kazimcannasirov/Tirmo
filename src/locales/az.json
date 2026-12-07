@@ -1,4 +1,6 @@
 {
+  "salonPhotoMissing": "Salon hələ şəkil yükləməyib.",
+  "discoveryRefresh": {"eyebrow":"Özünüzə vaxt ayırın","headlineSalon":"Sizə uyğun salon.","headlineTime":"Sizə uyğun vaxt.","guest":"Salonlara hesab yaratmadan baxa bilərsiniz.","featured":"Salonları kəşf edin","viewSalon":"Salona bax","catalog":"Salon kataloqu","catalogTitle":"Növbəti randevunuz buradan başlayır","catalogDescription":"Xidmətə və ünvana görə sizə uyğun salonu tapın.","approvedOnly":"Yalnız təsdiqlənmiş salonlar"},
   "common": {
     "mdf0e06e774": "Səhifə yüklənir...",
     "m12614bc0f7": "Salon məlumatları yüklənir...",
