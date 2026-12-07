@@ -82,3 +82,85 @@
   font-family: "Bricolage Grotesque", Inter, system-ui, sans-serif;
   font-weight: 500;
 }
+.sk-salon-page .tirmo-booking-layout {
+  grid-template-columns: minmax(0, 2.7fr) minmax(275px, 1fr);
+  align-items: start;
+}
+.tirmo-booking-main { display: grid; min-width: 0; gap: 24px; }
+.tirmo-booking-layout .sk-booking-summary { grid-column: auto; }
+.tirmo-booking-layout .sk-specialist-choice[aria-pressed=true] { background: var(--bg-sand, #eae3d2); }
+.sb-app-shell[data-layout=sketch] :is(.sk-salon-page,.sk-owner-shell) :is(h1,h2) {
+  font-family: "Bricolage Grotesque", Inter, system-ui, sans-serif;
+  font-weight: 500;
+}
+.tirmo-owner-staff-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tirmo-owner-staff-filter select {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  max-width: 100%;
+  background: var(--card);
+  color: var(--text);
+}
+.tirmo-owner-day-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-block: 20px; }
+.tirmo-owner-day-stats > div { padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.tirmo-owner-day-stats dt { color: var(--muted); font-size: .875rem; }
+.tirmo-owner-day-stats dd { margin: 6px 0 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.tirmo-agenda-price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .sk-salon-page .tirmo-booking-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 640px) {
+  .tirmo-owner-day-stats { grid-template-columns: minmax(0,1fr); }
+}
+.sk-salon-page .sk-time-card .sb-time-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px,100%), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.sk-salon-page .sk-time-card .sb-time-option {
+  min-width: 0;
+  white-space: normal;
+}
+.sk-salon-page .sk-time-card .sb-time-option .sk-slot-range {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+html[lang] .sb-app-shell[data-design=forest] .sk-confirm-form :is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.sk-confirm-form .sb-floating-field:focus-within::after { display: none; }
+.sk-confirm-form .sb-ui-button,
+.sk-booking-actions .sb-ui-button {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+html[lang] .sb-app-shell[data-layout=sketch] .sb-closing-footer .sb-language-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+html[lang] .sb-app-shell[data-layout=sketch] .sb-closing-footer .sb-language-footer .sb-ui-button {
+  min-height: 44px;
+  padding: 8px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgb(246 243 236 / .36) !important;
+  border-radius: 8px !important;
+  color: var(--footer-ink) !important;
+  font: 500 .875rem/1.2 Inter, system-ui, sans-serif;
+  text-decoration: none;
+}
+html[lang] .sb-app-shell[data-layout=sketch] .sb-closing-footer .sb-language-footer .sb-ui-button[aria-pressed=true] {
+  background: var(--footer-ink) !important;
+  color: var(--footer-bg) !important;
+  text-decoration: none;
+}

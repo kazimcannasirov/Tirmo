@@ -30,7 +30,7 @@ function TimePicker({caption, label, value, disabled, onChange}: {
    aria-expanded={open && !disabled} onClick={() => { setHour(value.slice(0, 2) || '00'); setOpen(!open); }}>
    <Clock size={15} aria-hidden="true"/><span>{value || '––:––'}</span><ChevronDown size={14} aria-hidden="true"/>
   </button>
-  {open && !disabled && <div className="sb-time-options" role="group" aria-label={caption}>
+  {open && !disabled && <div className="sb-work-time-popover" role="group" aria-label={caption}>
    <div role="group" aria-label={tx('common.schedule.start') + ' · HH'}>
     {hours.map(item => <button key={item} type="button" aria-label={item + ':––'} aria-pressed={item === hour} onClick={() => setHour(item)}>{item}</button>)}
    </div>

@@ -16,7 +16,7 @@ export function LanguageSwitcher({variant='dropdown'}:{variant?:'dropdown'|'row'
  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))close();};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
  useEffect(()=>{if(open)options.current[focused]?.focus();},[open,focused]);
  if(variant!=='dropdown')return <div className={'sb-language-row '+(variant==='footer'?'sb-language-footer':'')} role="group" aria-label={tx('common.language')}>
- {LANGUAGES.map(l=><Button surface key={l} type="button" lang={l} aria-label={names[l]} aria-pressed={l===lang} onClick={()=>select(l)}><Flag lang={l}/><span>{l.toUpperCase()}</span></Button>)}
+ {LANGUAGES.map(l=><Button surface key={l} type="button" lang={l} aria-label={names[l]} aria-pressed={l===lang} onClick={()=>select(l)}><Flag lang={l}/><span>{variant==='footer'?names[l]:l.toUpperCase()}</span></Button>)}
  </div>;
  return <div ref={root} className="sb-language-switcher" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();close(true);}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const delta=e.key==='ArrowDown'?1:-1;setFocused(i=>open?(i+delta+4)%4:LANGUAGES.indexOf(lang));setOpen(true);}if(e.key==='Home'&&open){e.preventDefault();setFocused(0);}if(e.key==='End'&&open){e.preventDefault();setFocused(3);}if(e.key==='Tab')close();}}>
  <Button surface ref={trigger} type="button" aria-label={tx('common.language')} aria-haspopup="listbox" aria-expanded={open} onClick={()=>{setFocused(LANGUAGES.indexOf(lang));setOpen(v=>!v);}}><Flag lang={lang}/><span>{lang.toUpperCase()}</span><ChevronDown size={14} aria-hidden="true"/></Button>
