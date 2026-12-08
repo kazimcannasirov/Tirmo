@@ -33,7 +33,7 @@ export async function completeEmailRegistration(input:EmailRegistrationInput,own
   transaction.set(profileRef,{...initial,phone:input.phone.trim(),role:owner?'salon_owner':'customer',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   if(owner){
    if(salon?.exists())throw Error(tx('emailAccount.failed'));
-   const draft:SalonRegistrationDraft={name:input.salonName,salonType:input.categories[0]==='barber'?'barber':'beauty',categories:input.categories,unisex:false,tagline:input.salonName,description:input.description,city:input.city,district:input.district,address:input.address,businessPhone:input.businessPhone,instagramHandle:'',coverImageKey:'heroAtelier',workingHours:DEFAULT_WORKING_HOURS.map(day=>({...day,isClosed:true})),services:[{id:'first-service',category:DATA.d06c0b90642,name:input.serviceName,description:'',priceAzn:Number(input.servicePrice),durationMinutes:Number(input.serviceDuration)}]};
+   const draft:SalonRegistrationDraft={requestedPlan:input.requestedPlan,name:input.salonName,salonType:input.categories[0]==='barber'?'barber':'beauty',categories:input.categories,unisex:false,tagline:input.salonName,description:input.description,city:input.city,district:input.district,address:input.address,businessPhone:input.businessPhone,instagramHandle:'',coverImageKey:'heroAtelier',workingHours:DEFAULT_WORKING_HOURS.map(day=>({...day,isClosed:true})),services:[{id:'first-service',category:DATA.d06c0b90642,name:input.serviceName,description:'',priceAzn:Number(input.servicePrice),durationMinutes:Number(input.serviceDuration)}]};
    const payload=buildNewSalonCreatePayload(draft,user.uid,user.uid);
    transaction.set(salonRef,{...payload,isOpenNow:false,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   }

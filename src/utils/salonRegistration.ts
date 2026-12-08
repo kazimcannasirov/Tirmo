@@ -116,6 +116,7 @@ export interface SalonServiceDraft {
 }
 
 export interface SalonRegistrationDraft {
+  requestedPlan?: OwnerPlan;
   name: string;
   salonType: SalonType;
   categories?: SalonCategory[];
@@ -425,6 +426,7 @@ export function buildNewSalonCreatePayload(
     ownerUid: cleanOwnerUid,
     // Security invariant: every client-created salon MUST start as pending.
     approvalStatus: 'pending' as const,
+    ...(isOwnerPlan(draft.requestedPlan) ? {requestedPlan:draft.requestedPlan} : {}),
     salonType: draft.salonType,
     name: clampText(draft.name, 100),
     ...classification,
@@ -487,3 +489,4 @@ export function buildOwnerSalonUpdatePayload(
     services: cleanServices,
   };
 }
+import {isOwnerPlan,type OwnerPlan} from './subscriptionPolicy';

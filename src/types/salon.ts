@@ -91,6 +91,7 @@ export type SalonType = 'barber' | 'beauty' | 'both';
 export type SalonApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 export interface Salon {
+  requestedPlan?: import('../utils/subscriptionPolicy').OwnerPlan;
   cancellationNoticeHours?: number;
   id: string;
   slug: string;

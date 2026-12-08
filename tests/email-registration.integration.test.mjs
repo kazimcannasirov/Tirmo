@@ -23,7 +23,8 @@ test('email customer: verification required, real profile persisted, login and p
  await signOut(service.auth);await service.loginWithEmail(data.email,data.password);assert.equal(service.auth.currentUser.uid,user.uid);await service.resetAccountPassword(data.email);
 });
 test('email owner: atomic owner/pending salon, retry safe, no public access or self approval',async()=>{
- await signOut(service.auth);const data=input();const user=await service.createEmailAccount(data,true);await auth.updateUser(user.uid,{emailVerified:true});await service.completeEmailRegistration(data,true);
+ await signOut(service.auth);const data={...input(),requestedPlan:'lite'};const user=await service.createEmailAccount(data,true);await auth.updateUser(user.uid,{emailVerified:true});await service.completeEmailRegistration(data,true);
+ assert.equal((await store.doc('salons/'+user.uid).get()).data().requestedPlan,'lite');
  const profile=(await store.doc('users/'+user.uid).get()).data();const salon=(await store.doc('salons/'+user.uid).get()).data();assert.equal(profile.role,'salon_owner');assert.equal(salon.ownerUid,user.uid);assert.equal(salon.approvalStatus,'pending');assert.deepEqual(salon.categories,['barber']);assert.equal(salon.isOpenNow,false);assert.equal(salon.services[0].priceAzn,30);assert.equal(salon.services[0].name,data.serviceName);
  await service.completeEmailRegistration(data,true);assert.equal((await store.collection('salons').where('ownerUid','==',user.uid).get()).size,1);await assert.rejects(updateDoc(doc(service.db,'salons',user.uid),{approvalStatus:'approved',updatedAt:serverTimestamp()}));
 });

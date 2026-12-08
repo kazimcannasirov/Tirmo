@@ -1,9 +1,16 @@
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 7;
 export const MONTHLY_PRICE_AZN = 49.99;
+export const OWNER_PLANS = {lite: 34.99, pro: 64.99} as const;
+export type OwnerPlan = keyof typeof OWNER_PLANS;
+export function isOwnerPlan(value: unknown): value is OwnerPlan {
+  return value === 'lite' || value === 'pro';
+}
+export const ownerStaffLimit = (plan: unknown) => plan === 'lite' ? 3 : 20;
 export interface SalonSubscription {
   salonId: string; ownerUid: string;
   trialStartedAtIso: string | null; trialEndsAtIso: string | null;
   paidUntilIso: string | null;
+  trialPlan?: OwnerPlan;
 }
 const stamp = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : 0;
 export function subscriptionState(data: SalonSubscription | null, now = Date.now()) {

@@ -24,10 +24,10 @@ test('catalog guard rejects missing, extra, empty and mismatched interpolation; 
  assert.equal(untranslatedStrings('const a="Türkçe";','src/components/Example.tsx').length,1);
  assert.equal(untranslatedStrings('const a="Türkçe";','src/components/LanguageSwitcher.tsx').length,0);
 });
-test('initial language respects saved choice, browser language and blocked storage',()=>{
+test('initial language respects saved choice, defaults to Azerbaijani regardless of browser language',()=>{
  const saved=Object.getOwnPropertyDescriptor(globalThis,'window');
- try{for(const [storage,browser,expected]of [['ru','en-US','ru'],[null,'tr-TR','tr'],[null,'fr-FR','az'],['invalid','en-US','en']]){Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{getItem:()=>storage},navigator:{language:browser}}});assert.equal(initialLanguage(),expected);}
- Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{getItem:()=>{throw Error('blocked')}},navigator:{language:'ru-RU'}}});assert.equal(initialLanguage(),'ru');
+ try{for(const [storage,browser,expected]of [['ru','en-US','ru'],[null,'tr-TR','az'],[null,'fr-FR','az'],['invalid','en-US','az']]){Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{getItem:()=>storage},navigator:{language:browser}}});assert.equal(initialLanguage(),expected);}
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{getItem:()=>{throw Error('blocked')}},navigator:{language:'ru-RU'}}});assert.equal(initialLanguage(),'az');
  }finally{if(saved)Object.defineProperty(globalThis,'window',saved);else Reflect.deleteProperty(globalThis,'window');}
 });
 test('four locales, Russian plural forms, interpolation and unchanged routes',async()=>{

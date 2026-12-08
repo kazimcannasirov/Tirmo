@@ -1,7 +1,9 @@
 import {tx} from '../i18n/core';
 import {validSalonCategories} from './salonCategories';
 import type {SalonCategory,CityName} from '../types/salon';
+import type {OwnerPlan} from './subscriptionPolicy';
 export interface EmailRegistrationInput{
+ requestedPlan?:OwnerPlan;
  displayName:string;email:string;phone:string;password:string;
  salonName:string;city:CityName;district:string;address:string;categories:SalonCategory[];businessPhone:string;description:string;
  serviceName:string;servicePrice:string;serviceDuration:string;

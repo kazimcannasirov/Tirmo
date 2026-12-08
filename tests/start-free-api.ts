@@ -8,8 +8,8 @@ const gateway=new EpointGateway({publicKey:'demo-public',privateKey:'demo-privat
  if(gateway.signature(data)!==form.get('signature'))throw Error('Invalid synthetic request signature');
  const payload=JSON.parse(Buffer.from(data,'base64').toString('utf8'));
  if(String(url).endsWith('/request')){
-  console.log('TEST_PROVIDER_CREATE '+payload.order_id);
-  if(payload.amount!==49.99||payload.currency!=='AZN'||payload.public_key!=='demo-public')throw Error('Invalid server quote');
+  console.log('TEST_PROVIDER_CREATE '+payload.order_id+' '+payload.amount);
+  if(![34.99,49.99,64.99].includes(payload.amount)||payload.currency!=='AZN'||payload.public_key!=='demo-public')throw Error('Invalid server quote');
   return new Response(JSON.stringify({status:'success',transaction:'demo-'+payload.order_id,redirect_url:'https://checkout.example/'+payload.order_id}),{status:200});
  }
  return new Response(JSON.stringify({status:'success'}),{status:200});

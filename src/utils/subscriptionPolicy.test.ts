@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {subscriptionState,oneCalendarMonthAfter,TRIAL_DAYS,MONTHLY_PRICE_AZN,type SalonSubscription} from './subscriptionPolicy';
 const at=Date.parse('2026-01-01T00:00:00Z');
-const a:SalonSubscription={salonId:'s',ownerUid:'o',trialStartedAtIso:new Date(at).toISOString(),trialEndsAtIso:new Date(at+14*86400000).toISOString(),paidUntilIso:null};
-test('trial is exactly 14 days, expires at boundary, and missing access fails closed',()=>{
- assert.equal(TRIAL_DAYS,14);assert.equal(MONTHLY_PRICE_AZN,49.99);
+const a:SalonSubscription={salonId:'s',ownerUid:'o',trialStartedAtIso:new Date(at).toISOString(),trialEndsAtIso:new Date(at+7*86400000).toISOString(),paidUntilIso:null};
+test('trial is exactly 7 days, expires at boundary, and missing access fails closed',()=>{
+ assert.equal(TRIAL_DAYS,7);assert.equal(MONTHLY_PRICE_AZN,49.99);
  assert.equal(subscriptionState(null,at).status,'unconfigured');
- assert.equal(subscriptionState(a,at+14*86400000-1).status,'trial');
- assert.equal(subscriptionState(a,at+14*86400000).status,'expired');
+ assert.equal(subscriptionState(a,at+7*86400000-1).status,'trial');
+ assert.equal(subscriptionState(a,at+7*86400000).status,'expired');
  assert.equal(subscriptionState({...a,paidUntilIso:'invalid',trialEndsAtIso:'bad'},at).accessUntil,0);
  assert.equal(subscriptionState({...a,paidUntilIso:new Date(at+30*86400000).toISOString()},at+15*86400000).status,'active');
 });

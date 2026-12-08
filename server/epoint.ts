@@ -1,6 +1,7 @@
 import {BRAND_NAME} from '../src/config/brand';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { ApiError } from './firebaseRest';
+import { MONTHLY_PRICE_AZN } from '../src/utils/subscriptionPolicy';
 export interface EpointConfig {publicKey:string;privateKey:string;publicUrl:string}
 export class EpointGateway {
  readonly config:EpointConfig;
@@ -19,9 +20,9 @@ export class EpointGateway {
  const data=Buffer.from(JSON.stringify({public_key:this.config.publicKey,...payload})).toString('base64');
  try{const r=await this.fetcher('https://epoint.az/api/1/'+endpoint,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data,signature:this.signature(data)}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error();const body=await r.json();if(!body||typeof body!=='object')throw Error();return body as Record<string,unknown>;}catch{throw new ApiError('unavailable','Ödəniş provayderindən cavab alınmadı. Statusu yoxlayın.',503);}
  }
- async create(orderId:string){
+ async create(orderId:string,amount=MONTHLY_PRICE_AZN){
  const base=new URL(this.config.publicUrl).origin;
- const r=await this.post('request',{order_id:orderId,amount:49.99,currency:'AZN',language:'az',description:`${BRAND_NAME} — bir aylıq salon abunəsi`,success_redirect_url:base+'/?payment=return#salonlarim',error_redirect_url:base+'/?payment=return#salonlarim'});
+ const r=await this.post('request',{order_id:orderId,amount,currency:'AZN',language:'az',description:`${BRAND_NAME} — bir aylıq salon abunəsi`,success_redirect_url:base+'/?payment=return#salonlarim',error_redirect_url:base+'/?payment=return#salonlarim'});
  if(r.status!=='success'||typeof r.transaction!=='string'||typeof r.redirect_url!=='string')throw new ApiError('unavailable','Ödəniş səhifəsi yaradıla bilmədi. Statusu yoxlayın.',503);
  const url=new URL(r.redirect_url);if(url.protocol!=='https:'||url.username||url.password)throw new ApiError('unavailable','Ödəniş ünvanı düzgün deyil.',503);
  return {transaction:r.transaction,redirectUrl:url.href};

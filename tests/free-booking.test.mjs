@@ -134,6 +134,14 @@ test('owner can edit embedded arrays, while another customer cannot',async()=>{
  const hours=s.data().workingHours.map(v=>({...v,hours:'09:00 – 19:00'}));
  await updateDoc(doc(f,'salons/salon'),{services,staff,workingHours:hours,updatedAt:serverTimestamp()});
  assert.equal((await db.doc('salons/salon').get()).data().services[0].priceAzn,55);
+ for (const [requestedPlan, limit] of [['lite',3],['pro',20]]) {
+  const id='staff-limit-'+requestedPlan;
+  await db.doc('salons/'+id).set({...s.data(),id,requestedPlan});
+  const members=Array.from({length:limit+1},(_,index)=>({...staff[0],id:'staff-'+index}));
+  const ref=doc(f,'salons/'+id);
+  await updateDoc(ref,{staff:members.slice(0,limit),updatedAt:serverTimestamp()});
+  await assert.rejects(updateDoc(ref,{staff:members,updatedAt:serverTimestamp()}),{code:'permission-denied'});
+ }
  const registration={...salon('new-salon',users.owner.uid),approvalStatus:'pending',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  await setDoc(doc(f,'salons/new-salon'),registration);
  assert.equal((await db.doc('salons/new-salon').get()).data().approvalStatus,'pending');
@@ -508,11 +516,12 @@ async function callback(data,badSignature=false){
  const signature=createHash('sha1').update('demo-private-not-a-real-key'+encoded+'demo-private-not-a-real-key').digest('base64');
  const r=await fetch(`http://127.0.0.1:${apiPort}/api/billing/epoint/callback`,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({data:encoded,signature:badSignature?'forged':signature})});return {status:r.status,body:await r.json()};
 }
-test('admin approval starts a persistent 14-day trial atomically; owner cannot reset or write access',async()=>{
- const id='billing-trial';await db.doc('salons/'+id).set({...freshSalon(id),approvalStatus:'pending'});
+test('admin approval starts a persistent 7-day trial atomically; owner cannot reset or write access',async()=>{
+ const id='billing-trial';await db.doc('salons/'+id).set({...freshSalon(id),approvalStatus:'pending',requestedPlan:'pro'});
  assert.equal((await call('salon-approval',{salonId:id,status:'approved',startTrial:true},users.owner)).status,403);
  const approved=await call('salon-approval',{salonId:id,status:'approved',startTrial:true},users.admin);assert.equal(approved.status,200,JSON.stringify(approved));
- const initial=(await db.doc(accessPath(id)).get()).data();assert.equal(Date.parse(initial.trialEndsAtIso)-Date.parse(initial.trialStartedAtIso),14*86400000);
+ const initial=(await db.doc(accessPath(id)).get()).data();assert.equal(Date.parse(initial.trialEndsAtIso)-Date.parse(initial.trialStartedAtIso),7*86400000);
+ assert.equal(initial.trialPlan,'pro');
  assert.equal((await db.doc('salons/'+id).get()).data().approvalStatus,'approved');
  assert.equal((await call('salon-trial',{salonId:id},users.owner)).status,403);
  assert.equal((await call('salon-trial',{salonId:id},users.admin)).status,200);
@@ -667,3 +676,25 @@ test('approval role grant is admin-only, atomic, preserves admin role, and rejec
  try {assert.equal((await call('salon-approval',{salonId:adminSalon,status:'approved',startTrial:false},users.admin)).status,200);assert.equal((await db.doc('users/'+users.admin.uid).get()).data().role,'admin');}
  finally {await db.doc('users/'+users.admin.uid).update({role:'customer'});}
 });
+
+for (const [requestedPlan, amount] of [['lite',34.99],['pro',64.99]]) {
+ test(`checkout charges the ${requestedPlan} price and records the paid plan`,async()=>{
+  const salonId='billing-plan-'+requestedPlan;
+  await db.doc('salons/'+salonId).set({...freshSalon(salonId),requestedPlan});
+  const access=await call('salon-access',{salonId},users.owner);
+  assert.equal(access.result.paymentConfigured,true);
+  assert.equal(access.result.monthlyPriceAzn,amount);
+  const checkout=await call('payment-create',{salonId,requestId:randomUUID()},users.owner);
+  assert.equal(checkout.status,200,JSON.stringify(checkout));
+  assert.equal(checkout.result.status,'pending');
+  const orderId=checkout.result.orderId;
+  assert.ok(apiOutput.includes('TEST_PROVIDER_CREATE '+orderId+' '+amount));
+  const order=(await db.doc('paymentOrders/'+orderId).get()).data();
+  assert.equal(order.plan,requestedPlan);
+  assert.equal(order.amountAzn,amount);
+  const data={order_id:orderId,transaction:order.transaction,status:'success',amount,currency:'AZN',operation_code:'100'};
+  assert.equal((await callback({...data,amount:49.99})).status,400);
+  assert.equal((await callback(data)).status,200);
+  assert.equal((await db.doc(accessPath(salonId)).get()).data().paidPlan,requestedPlan);
+ });
+}

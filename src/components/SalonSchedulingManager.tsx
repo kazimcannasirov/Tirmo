@@ -1,3 +1,4 @@
+import {ownerStaffLimit} from '../utils/subscriptionPolicy';
 import {Button} from './ui/Button.jsx';
 import {TimeRangeFields} from './TimeRangeFields';
 import {serviceDisplayText} from '../utils/serviceDisplay';
@@ -91,6 +92,7 @@ export function SalonSchedulingManager({
         ]
   );
 
+  const staffLimit = ownerStaffLimit(salon.requestedPlan);
   const [staff, setStaff] = useState<StaffMember[]>(() =>
     salon.staff.map((m) => ({
       ...m,
@@ -157,7 +159,7 @@ export function SalonSchedulingManager({
 
   // --- Staff Handlers ---
   const handleAddStaff = () => {
-    if (staff.length >= 20) return;
+    if (staff.length >= staffLimit) return;
     clearStatus();
     const nextMember = createEmptyStaffMember(
       salon.id,
@@ -597,7 +599,7 @@ export function SalonSchedulingManager({
             </div>
             <Button variant="primary"
               type="button"
-              disabled={staff.length >= 20}
+              disabled={staff.length >= staffLimit}
               onClick={handleAddStaff}
               className="inline-flex items-center gap-1.5 disabled:opacity-50"
             >

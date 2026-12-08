@@ -9,6 +9,7 @@ import { SalonCategorySelector } from './SalonCategorySelector';
 import { classificationForWrite } from '../utils/salonRegistration';
 import { Reveal } from './Reveal';
 import { useState } from 'react';
+import { OwnerPlanPicker } from './OwnerPlanPicker';
 import {
   ArrowLeft,
   ArrowRight,
@@ -239,6 +240,10 @@ export function SalonRegistrationPage({
         </div>
       </div>
     );
+  }
+
+  if (authReady && !draft.requestedPlan) {
+    return <OwnerPlanPicker onBack={()=>onNavigate({name:'home'})} onSelect={requestedPlan=>setDraft(previous=>({...previous,requestedPlan}))}/>;
   }
 
   // Auth gate before registration

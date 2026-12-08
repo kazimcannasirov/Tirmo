@@ -2,7 +2,7 @@ import { hasOwnerRole } from './ownerAuthorization';
 import { createHash } from 'node:crypto';
 import type { BookingDatabase, BookingTransaction } from './firestoreClient';
 import { ApiError, SERVER_TIME } from './firebaseRest';
-import { TRIAL_DAYS, MONTHLY_PRICE_AZN, subscriptionState, type SalonSubscription } from '../src/utils/subscriptionPolicy';
+import { TRIAL_DAYS, OWNER_PLANS, MONTHLY_PRICE_AZN, isOwnerPlan, subscriptionState, type SalonSubscription } from '../src/utils/subscriptionPolicy';
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(v);
 function validate(d:any,keys:string[]) {
  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!keys.includes(k))||!id(d.salonId))throw new ApiError('invalid-argument','Sorğu düzgün deyil.');
@@ -26,14 +26,15 @@ async function trialData(tx:BookingTransaction,salonId:string,s:any,current:any)
  if(current?.trialStartedAtIso) return {data:current,identities:[] as string[]};
  const keys=identityKeys(s);const used=await Promise.all(keys.map(k=>tx.get('trialIdentities',k)));
  if(used.some(v=>v.exists))throw new ApiError('already-exists','Bu telefon və ya ünvan üzrə sınaq artıq istifadə olunub. Müraciəti yoxlayın; təkrar sınaqsız təsdiq və ya ödənişlə aktivləşdirmə mümkündür.',409);
- const now=Date.now();return {data:{...(current??blank(salonId,s)),ownerUid:s.ownerUid,trialStartedAtIso:new Date(now).toISOString(),trialEndsAtIso:new Date(now+TRIAL_DAYS*86400000).toISOString()},identities:keys};
+ const now=Date.now();return {data:{...(current??blank(salonId,s)),ownerUid:s.ownerUid,...(isOwnerPlan(s.requestedPlan)?{trialPlan:s.requestedPlan}:{}),trialStartedAtIso:new Date(now).toISOString(),trialEndsAtIso:new Date(now+TRIAL_DAYS*86400000).toISOString()},identities:keys};
 }
 export async function salonAccessInfo(db:BookingDatabase,uid:string,d:any){
  validate(d,['salonId']);return db.runTransaction(async tx=>{
  const s=await tx.get('salons',d.salonId);if(!s.exists)throw new ApiError('not-found','Salon tapılmadı.',404);
  if(s.data!.ownerUid!==uid||!(await hasOwnerRole(tx,uid)))await requireAdmin(tx,uid);
  const record=await tx.get('salonSubscriptions',d.salonId);
- return {subscription:record.exists?record.data:null,monthlyPriceAzn:MONTHLY_PRICE_AZN,trialDays:TRIAL_DAYS,serverNowIso:new Date().toISOString()};
+ const requestedPlan=isOwnerPlan(s.data!.requestedPlan)?s.data!.requestedPlan:null;
+ return {subscription:record.exists?record.data:null,requestedPlan,monthlyPriceAzn:requestedPlan?OWNER_PLANS[requestedPlan]:MONTHLY_PRICE_AZN,trialDays:TRIAL_DAYS,serverNowIso:new Date().toISOString()};
  });
 }
 export async function approveSalon(db:BookingDatabase,uid:string,d:any){

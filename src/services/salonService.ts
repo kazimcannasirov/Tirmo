@@ -1,3 +1,4 @@
+import {isOwnerPlan} from '../utils/subscriptionPolicy';
 import { DATA } from "../i18n/dataValues";
 import { tx } from "../i18n/core";
 import { salonClassification } from '../utils/salonCategories';
@@ -107,6 +108,7 @@ export function mapFirestoreDocToSalon(
 
   return {
     id,
+    requestedPlan: isOwnerPlan(raw.requestedPlan) ? raw.requestedPlan : undefined,
     cancellationNoticeHours: raw.cancellationNoticeHours as number | undefined,
     slug: String(raw.slug ?? id),
     tenantId: String(raw.tenantId ?? `tenant-${id}`),
