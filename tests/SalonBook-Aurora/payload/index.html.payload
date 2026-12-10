@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <title>SalonBook — Azərbaycanda salon və bərbərxana randevu platforması</title>
+    <meta
+      name="description"
+      content="Bakı və bölgələrdə seçilmiş bərbərxana, gözəllik salonu və baxım studiyalarını kəşf edin, xidmətləri seçin və rahatlıqla randevu alın."
+    />
+    <meta
+      property="og:title"
+      content="SalonBook — Azərbaycanda salon və bərbərxana randevu platforması"
+    />
+    <meta
+      property="og:description"
+      content="Bakı və bölgələrdə seçilmiş bərbərxana, gözəllik salonu və baxım studiyalarını kəşf edin, xidmətləri seçin və rahatlıqla randevu alın."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="/fonts/inter-normal-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/cormorant-normal-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/cormorant-italic-400.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+SalonBook — Aurora dizayn hesabatı
+
+Görünüş:
+- Tokenlər src/index.css-də bir yerdədir: fon #F3EDE6, kart #F8F3EC, mətn #1A1714, qara səth #141210, haşiyə #D9D0C5, ikinci mətn #6B6057.
+- Kart 20px, panel/modal 18px, əsas düymə pill, statistika zolağı 24px. Kölgələr azaldıldı; incə haşiyələr tətbiq edildi.
+- Naviqasiya, Hero, axtarış paneli, salon kartları, kataloq, profil, giriş/qeydiyyat, formalar, təqvim, modal və idarəetmə panelləri palitraya uyğunlaşdırıldı.
+- Başlıqlar Cormorant Garamond normal/italik, mətn və menyu Inter-dir. Hero başlığı: “Seçilmiş salonlarda zərif və dəqiq randevu.”; “dəqiq” italikdir.
+- Mövcud animasiyalar saxlanır. Yeni animasiya kitabxanası əlavə olunmayıb; statistikada mövcud CountUp istifadə edilir.
+
+Şrift yoxlaması:
+- 7 lokal WOFF2 faylı (Cormorant normal/italik 400; Inter normal 400/500/600/700 və italik 400).
+- Hər faylın cmap cədvəlində ƏəIıŞşÇçĞğÖöÜüİi hərfləri yoxlanıb. Heç biri çatışmır.
+- Chromium-da hər iki ailənin normal və italik halında həmin hərflər tək custom şriftlə render edildi; başqa şriftə fallback olmadı.
+- Şriftlər latin, Azərbaycan hərfləri, yunan/kiril və əsas durğu/valyuta simvollarını saxlayan WOFF2 variantlarıdır; lokal yüklənir. Google Fonts linki çıxarıldı, əsas şriftlər preload edilir. OFL lisenziyaları daxildir.
+
+Real statistika:
+- Yalnız isDemo olmayan, approvalStatus=approved salonlar sayılır.
+- Salon sayı, fərqli şəhər sayı, aktiv xidmət və aktiv usta sayı hesablanır. Deaktiv qeydlər sayılmır.
+- Saxta sabit statistika yoxdur. Hesablama yalnız görünüş üçündür və məlumat yazmır.
+
+Qorunanlar:
+- Düymə/keçid/menyu/filtr/form nəzarətləri: əvvəlki komponentlərlə müqayisədə çatışmayan element sayı 0.
+- Məlumat strukturu, services/staff/workingHours, Firestore Rules, server və rezervasiya məntiqi dəyişmir.
+
+Yoxlama:
+- npm run check: lint, lint:server, 112 unit test və production build keçdi.
+- Chromium-da 72 responsiv səhifə/ölçü kombinasiyası, o cümlədən 375px.
+- Hero/Footer/Navbar keçidləri, demo etiketi və kart düymələri, filtrlər, randevu validasiyası, profil və sahib redaktəsinin saxlanması, admin təsdiqi, modalın mobil ölçüsü yoxlandı. Sintetik Firebase istifadə olundu; canlı yazı edilmədi.
+- Əsas kontrastlar: mətn/fon 15.36:1; ikinci mətn/fon 5.26:1; ikinci mətn/kart 5.54:1; vurğu/kart 5.17:1; açıq mətn/qara səth 16.93:1.
+- Real iPhone Safari cihazında ayrıca yoxlama aparılmayıb; Chromium mobil ölçü yoxlaması cihaz ölçümü deyil.
+
+Dəyişən fayllar:
+- index.html
+- public/fonts/OFL-Cormorant-Garamond.txt
+- public/fonts/OFL-Inter.txt
+- public/fonts/cormorant-italic-400.woff2
+- public/fonts/cormorant-normal-400.woff2
+- public/fonts/inter-italic-400.woff2
+- public/fonts/inter-normal-400.woff2
+- public/fonts/inter-normal-500.woff2
+- public/fonts/inter-normal-600.woff2
+- public/fonts/inter-normal-700.woff2
+- src/components/AboutPage.tsx
+- src/components/AdminDashboardPage.tsx
+- src/components/AvailabilityCalendarPicker.tsx
+- src/components/BookingNotificationsPanel.tsx
+- src/components/BookingPreviewModal.tsx
+- src/components/CustomerProfilePage.tsx
+- src/components/DirectoryPage.tsx
+- src/components/Footer.tsx
+- src/components/HeroSection.tsx
+- src/components/HomePage.tsx
+- src/components/ImageWithFallback.tsx
+- src/components/LoginPage.tsx
+- src/components/ManualBookingPanel.tsx
+- src/components/MigrationBackupAndPreviewPanel.tsx
+- src/components/MigrationReadinessCheckPanel.tsx
+- src/components/MySalonsPage.tsx
+- src/components/Navbar.tsx
+- src/components/OwnerBookingAgenda.tsx
+- src/components/PageLoadBoundary.tsx
+- src/components/RescheduleBookingControl.tsx
+- src/components/SalonBookLogo.tsx
+- src/components/SalonCard.tsx
+- src/components/SalonCategorySelector.tsx
+- src/components/SalonPhotoManager.tsx
+- src/components/SalonProfilePage.tsx
+- src/components/SalonRegistrationPage.tsx
+- src/components/SalonSchedulingManager.tsx
+- src/components/SalonSubscriptionPanel.tsx
+- src/components/StaffTimeOffEditor.tsx
+- src/index.css
+- src/utils/catalogStats.test.ts
+- src/utils/catalogStats.ts

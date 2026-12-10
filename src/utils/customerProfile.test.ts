@@ -118,6 +118,8 @@ test('getProfileInitials and formatProfileDateAz format cleanly', () => {
 
 test('hash routing helpers map views symmetrically', () => {
   assert.deepEqual(parseHashToAppView('#daxil-ol'), { name: 'login' });
+  assert.deepEqual(parseHashToAppView('#salon/%'), { name: 'home' });
+  assert.deepEqual(parseHashToAppView('#salon/%C6%8F'), { name: 'profile', salonSlug: 'Ə' });
   assert.deepEqual(parseHashToAppView('#profilim'), { name: 'customerProfile' });
   assert.deepEqual(parseHashToAppView('#salon-qeydiyyati'), {
     name: 'registerSalon',

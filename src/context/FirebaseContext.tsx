@@ -98,54 +98,57 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   }, [refreshApprovedSalons]);
 
   useEffect(() => {
+    let authRevision = 0;
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      const revision = ++authRevision;
       setUser(nextUser);
       setAuthReady(true);
+      setCustomerProfile(null);
+      setProfileError(null);
+      setIsAdmin(false);
+      setOwnerSalons([]);
+      setOwnerSalonsError(null);
+      setProfileLoading(Boolean(nextUser));
+      setAdminCheckLoading(Boolean(nextUser));
+      setOwnerSalonsLoading(Boolean(nextUser));
 
-      if (nextUser) {
-        setProfileLoading(true);
-        setProfileError(null);
-        setAdminCheckLoading(true);
+      if (!nextUser) return;
 
-        const [profileOutcome, adminOutcome] = await Promise.allSettled([
-          nextUser.emailVerified&&nextUser.providerData.some(provider=>provider.providerId==='google.com')?ensureCustomerProfileDocument(nextUser):Promise.resolve(null),
-          import('../services/adminService').then(module => module.checkCurrentUserAdminStatus(nextUser.uid)),
-        ]);
+      const [profileOutcome, adminOutcome] = await Promise.allSettled([
+        nextUser.emailVerified && nextUser.providerData.some(provider => provider.providerId === 'google.com')
+          ? ensureCustomerProfileDocument(nextUser)
+          : Promise.resolve(null),
+        import('../services/adminService').then(module => module.checkCurrentUserAdminStatus(nextUser.uid)),
+      ]);
 
-        if (profileOutcome.status === 'fulfilled') {
-          if(profileOutcome.value)setCustomerProfile(profileOutcome.value);
-        } else {
-          setProfileError(
-            tx("auth.mcc6ed068ff")
-          );
-        }
-        setProfileLoading(false);
+      if (revision !== authRevision || auth.currentUser?.uid !== nextUser.uid) return;
 
-        setIsAdmin(
-          adminOutcome.status === 'fulfilled' && adminOutcome.value === true
-        );
-        setAdminCheckLoading(false);
+      if (profileOutcome.status === 'fulfilled') {
+        if (profileOutcome.value) setCustomerProfile(profileOutcome.value);
       } else {
-        setCustomerProfile(null);
-        setProfileLoading(false);
-        setProfileError(null);
-        setIsAdmin(false);
-        setAdminCheckLoading(false);
-        setOwnerSalons([]);
-        setOwnerSalonsLoading(false);
-        setOwnerSalonsError(null);
+        setProfileError(tx("auth.mcc6ed068ff"));
       }
+      setProfileLoading(false);
+      setIsAdmin(adminOutcome.status === 'fulfilled' && adminOutcome.value === true);
+      setAdminCheckLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      authRevision++;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     if (!authReady || !user) return;
 
+    let active = true;
+    const isCurrent = () => active && auth.currentUser?.uid === user.uid;
+
     const unsubProfile = subscribeToCustomerProfile(
       user.uid,
       (profile) => {
+        if (!isCurrent()) return;
         if (profile) {
           setCustomerProfile(profile);
           setProfileError(null);
@@ -153,6 +156,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         setProfileLoading(false);
       },
       () => {
+        if (!isCurrent()) return;
         setProfileError(
           tx("auth.m71344ab5f2")
         );
@@ -165,11 +169,13 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     const unsubOwnerSalons = subscribeToOwnerSalons(
       user.uid,
       (salons) => {
+        if (!isCurrent()) return;
         setOwnerSalons(salons);
         setOwnerSalonsError(null);
         setOwnerSalonsLoading(false);
       },
       () => {
+        if (!isCurrent()) return;
         setOwnerSalonsError(
           tx("auth.m6710c8629e")
         );
@@ -178,6 +184,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     );
 
     return () => {
+      active = false;
       unsubProfile();
       unsubOwnerSalons();
     };
@@ -202,10 +209,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     setAuthActionLoading(true);
     try {
       await signOutUser();
-      setCustomerProfile(null);
-      setIsAdmin(false);
-      setAdminCheckLoading(false);
-      setOwnerSalons([]);
     } catch {
       setAuthError(
         tx("auth.m450bde36ad")

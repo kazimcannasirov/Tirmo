@@ -1,0 +1,327 @@
+import { memo, useEffect, useState } from 'react';
+import { ArrowUpRight, Plus, ShieldCheck } from 'lucide-react';
+import { useFirebase } from '../context/FirebaseContext';
+import type { AppView } from '../types/salon';
+import { canShowAdminNavButton } from '../utils/adminDashboard';
+import { SalonBookLogo } from './SalonBookLogo';
+
+interface NavbarProps {
+  currentView: AppView;
+  onNavigate: (view: AppView) => void;
+}
+
+export const Navbar = memo(function Navbar({ currentView, onNavigate }: NavbarProps) {
+  const { user, authReady, isAdmin, adminCheckLoading } = useFirebase();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
+
+  const showAdminButton = canShowAdminNavButton({
+    authReady,
+    isAuthenticated: Boolean(user),
+    adminCheckLoading,
+    isAdmin,
+  });
+
+  const handleLinkClick = (view: AppView) => {
+    setMobileMenuOpen(false);
+    onNavigate(view);
+  };
+
+  const isNavActive = (
+    target: 'home' | 'directory' | 'mySalons' | 'auth' | 'about'
+  ) => {
+    if (target === 'directory' && currentView.name === 'profile') return true;
+    if (
+      target === 'auth' &&
+      (currentView.name === 'login' ||
+        currentView.name === 'customerProfile' ||
+        currentView.name === 'account')
+    ) {
+      return true;
+    }
+    return currentView.name === target;
+  };
+
+  const authTargetView: AppView = user
+    ? { name: 'customerProfile' }
+    : { name: 'login' };
+  const authLabel = user ? 'Profilim' : 'Daxil ol';
+  const authHref = user ? '#profilim' : '#daxil-ol';
+
+  return (
+    <header className="sticky top-0 z-40 bg-[var(--sb-bg)] border-b border-[color:var(--sb-border)]">
+      <div className="sb-container h-[64px] lg:h-[72px] flex items-center justify-between gap-3 lg:gap-6">
+        {/* Zone 1: Brand logo + wordmark */}
+        <SalonBookLogo
+          variant="full"
+          tone="dark"
+          size="md"
+          loading="eager"
+          ariaCurrent={isNavActive('home') ? 'page' : undefined}
+          onNavigateHome={() => handleLinkClick({ name: 'home' })}
+          className="shrink-0"
+        />
+
+        {/* Zone 2: Concise single-line navigation links */}
+        <nav
+          aria-label="Əsas naviqasiya"
+          className="hidden xl:flex items-center gap-5 2xl:gap-7 text-[13px] font-medium text-[color:var(--sb-muted)]"
+        >
+          <a
+            href="#ana-sehife"
+            aria-current={isNavActive('home') ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkClick({ name: 'home' });
+            }}
+            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-150 ${
+              isNavActive('home')
+                ? 'text-[color:var(--sb-ink)] border-[color:var(--sb-border)] font-semibold'
+                : 'border-transparent '
+            }`}
+          >
+            Ana səhifə
+          </a>
+          <a
+            href="#salonlar"
+            aria-current={isNavActive('directory') ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkClick({ name: 'directory' });
+            }}
+            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-150 ${
+              isNavActive('directory')
+                ? 'text-[color:var(--sb-ink)] border-[color:var(--sb-border)] font-semibold'
+                : 'border-transparent '
+            }`}
+          >
+            Salonlar
+          </a>
+          <a
+            href="#salonlarim"
+            aria-current={isNavActive('mySalons') ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkClick({ name: 'mySalons' });
+            }}
+            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-150 ${
+              isNavActive('mySalons')
+                ? 'text-[color:var(--sb-ink)] border-[color:var(--sb-border)] font-semibold'
+                : 'border-transparent '
+            }`}
+          >
+            Salonlarım
+          </a>
+          <a
+            href={authHref}
+            aria-current={isNavActive('auth') ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkClick(authTargetView);
+            }}
+            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-150 ${
+              isNavActive('auth')
+                ? 'text-[color:var(--sb-ink)] border-[color:var(--sb-border)] font-semibold'
+                : 'border-transparent '
+            }`}
+          >
+            {authLabel}
+          </a>
+          <a
+            href="#haqqimizda"
+            aria-current={isNavActive('about') ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkClick({ name: 'about' });
+            }}
+            className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-150 ${
+              isNavActive('about')
+                ? 'text-[color:var(--sb-ink)] border-[color:var(--sb-border)] font-semibold'
+                : 'border-transparent '
+            }`}
+          >
+            Platforma
+          </a>
+        </nav>
+
+        {/* Zone 3: Visible Admin Panel (active admins only), "Salonunu əlavə et" + "Randevu al" CTA + mobile trigger */}
+        <div className="flex items-center gap-2 lg:gap-2.5 shrink-0">
+          {showAdminButton && (
+            <button
+              type="button"
+              onClick={() => handleLinkClick({ name: 'admin' })}
+              aria-label="Admin paneli"
+              title="Admin paneli"
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs lg:text-sm font-semibold rounded-[18px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                currentView.name === 'admin'
+                  ? 'bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] border-[color:var(--sb-border)]'
+                  : 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] border-[color:var(--sb-border)] '
+              }`}
+            >
+              <ShieldCheck
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  currentView.name === 'admin'
+                    ? 'text-[color:var(--sb-accent)]'
+                    : 'text-[color:var(--sb-accent)]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden min-[480px]:inline">Admin paneli</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleLinkClick({ name: 'registerSalon' })}
+            className={`hidden lg:inline-flex items-center justify-center gap-1.5 px-3 lg:px-3.5 py-2.5 text-xs lg:text-sm font-semibold rounded-[18px] border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              currentView.name === 'registerSalon'
+                ? 'bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] border-[color:var(--sb-border)]'
+                : 'bg-[var(--sb-bg)] text-[color:var(--sb-ink)] border-[color:var(--sb-border)] '
+            }`}
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Salonunu əlavə et</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleLinkClick({ name: 'directory' })}
+            className="hidden sm:inline-flex sb-button-primary whitespace-nowrap shrink-0"
+          >
+            Randevu al <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            aria-label={mobileMenuOpen ? 'Menyunu bağla' : 'Menyunu aç'}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="xl:hidden inline-flex items-center justify-center w-11 h-11 text-[color:var(--sb-ink)] rounded-[18px] transition-colors"
+          >
+            <span
+              className={
+                mobileMenuOpen ? 'sb-hamburger is-open' : 'sb-hamburger'
+              }
+              aria-hidden="true"
+            >
+              <i />
+              <i />
+              <i />
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Mobil naviqasiya"
+          className="sb-mobile-menu xl:hidden sb-paper border-t border-[color:var(--sb-border)] px-4 py-5 space-y-1 shadow-[0_12px_20px_-20px_#392B26]"
+        >
+          <div className="px-3 pb-3 mb-2 border-b border-[color:var(--sb-border)] flex items-center justify-between gap-3">
+            <SalonBookLogo
+              variant="full"
+              tone="dark"
+              size="sm"
+              loading="eager"
+              ariaCurrent={isNavActive('home') ? 'page' : undefined}
+              onNavigateHome={() => handleLinkClick({ name: 'home' })}
+            />
+            <span className="text-[11px] font-medium text-[color:var(--sb-muted)] truncate">
+              Menyu
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleLinkClick({ name: 'home' })}
+            className={`w-full text-left px-3 py-3 text-base font-medium rounded-[18px] transition-colors ${
+              isNavActive('home')
+                ? 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] font-semibold'
+                : 'text-[color:var(--sb-muted)] '
+            }`}
+          >
+            Ana səhifə
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLinkClick({ name: 'directory' })}
+            className={`w-full text-left px-3 py-3 text-base font-medium rounded-[18px] transition-colors ${
+              isNavActive('directory')
+                ? 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] font-semibold'
+                : 'text-[color:var(--sb-muted)] '
+            }`}
+          >
+            Salonlar
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLinkClick({ name: 'mySalons' })}
+            className={`w-full text-left px-3 py-3 text-base font-medium rounded-[18px] transition-colors ${
+              isNavActive('mySalons')
+                ? 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] font-semibold'
+                : 'text-[color:var(--sb-muted)] '
+            }`}
+          >
+            Salonlarım
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLinkClick(authTargetView)}
+            className={`w-full text-left px-3 py-3 text-base font-medium rounded-[18px] transition-colors ${
+              isNavActive('auth')
+                ? 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] font-semibold'
+                : 'text-[color:var(--sb-muted)] '
+            }`}
+          >
+            {authLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLinkClick({ name: 'about' })}
+            className={`w-full text-left px-3 py-3 text-base font-medium rounded-[18px] transition-colors ${
+              isNavActive('about')
+                ? 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] font-semibold'
+                : 'text-[color:var(--sb-muted)] '
+            }`}
+          >
+            Platforma haqqında
+          </button>
+          <div className="pt-2 space-y-2">
+            {showAdminButton && (
+              <button
+                type="button"
+                onClick={() => handleLinkClick({ name: 'admin' })}
+                className="w-full py-3 px-5 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4 text-[color:var(--sb-accent)]" aria-hidden="true" />
+                <span>Admin paneli</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleLinkClick({ name: 'registerSalon' })}
+              className="w-full py-3 px-5 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors"
+            >
+              Salonunu əlavə et
+            </button>
+            <button
+              type="button"
+              onClick={() => handleLinkClick({ name: 'directory' })}
+              className="w-full sb-button-primary inline-flex"
+            >
+              Randevu al
+            </button>
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+});

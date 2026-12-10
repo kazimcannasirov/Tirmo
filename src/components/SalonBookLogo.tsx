@@ -112,7 +112,7 @@ export function SalonBookLogo({
         loading={loading}
         decoding="async"
         draggable={false}
-        className="tirmo-logo-mark" style={{width:sizeSpec.px,height:Math.round(sizeSpec.px*564/480)}}
+        data-logo-tone={tone} className="tirmo-logo-mark" style={{width:sizeSpec.px,height:Math.round(sizeSpec.px*564/480)}}
       />
       {hasWordmark && (
         <span className="inline-flex items-baseline gap-2.5 min-w-0">

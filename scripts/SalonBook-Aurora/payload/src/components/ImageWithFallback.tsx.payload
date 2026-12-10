@@ -1,0 +1,102 @@
+import {motion} from 'motion/react';
+import {
+  IMAGE_SIZES,
+  LOCAL_IMAGE_DIMENSIONS,
+  LOCAL_IMAGE_SRCSETS,
+} from '../data/salonImages';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMotionPreference } from '../hooks/useMotionPreference';
+import { Scissors } from 'lucide-react';
+
+interface ImageWithFallbackProps {
+  src: string;
+  heroZoom?: boolean;
+  alt: string;
+  className?: string;
+  fallbackTitle?: string;
+  loading?: 'eager' | 'lazy';
+  sizes?: string;
+  fetchPriority?: 'high' | 'low' | 'auto';
+  width?: number;
+  height?: number;
+}
+
+export function ImageWithFallback({
+  src,
+  heroZoom = false,
+  alt,
+  className = 'w-full h-full object-cover',
+  fallbackTitle,
+  loading = 'lazy',
+  fetchPriority = 'auto',
+  sizes = IMAGE_SIZES.salonCard,
+  width,
+  height,
+}: ImageWithFallbackProps) {
+  const reduced=useMotionPreference();
+  const pending=useRef<string|null>(null);
+  const [preview,setPreview]=useState<{source:string;url:string}|null>(null);
+  useEffect(()=>{if(!preview)return;if(reduced){setPreview(null);return;}const timer=setTimeout(()=>setPreview(null),300);return()=>clearTimeout(timer);},[preview,reduced]);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  const handleImgRef = useCallback(
+    (node: HTMLImageElement | null) => {
+      if(node&&!node.complete)pending.current=src;
+      if (node && node.complete && node.naturalWidth > 0 && loadedSrc !== src) {
+        setLoadedSrc(src);
+      }
+    },
+    [loadedSrc, src]
+  );
+
+  if (!src || failedSrc === src) {
+    return (
+      <div
+        role="img"
+        aria-label={alt}
+        className="w-full h-full flex flex-col items-center justify-center bg-[var(--sb-soft)] text-[color:var(--sb-ink)] p-6 text-center"
+      >
+        <Scissors className="w-6 h-6 text-[color:var(--sb-accent)] mb-2" aria-hidden="true" />
+        <span className="text-sm font-medium text-[color:var(--sb-ink)]">
+          {fallbackTitle || alt}
+        </span>
+      </div>
+    );
+  }
+
+  const intrinsicDims = LOCAL_IMAGE_DIMENSIONS[src];
+  const isLoading = loadedSrc !== src;
+
+  return (
+    <div className="sb-image-frame w-full h-full" data-loading={isLoading}>
+      <motion.img
+        data-sb-motion-owner="image"
+        initial={reduced?false:{opacity:0,scale:heroZoom?1.08:1}}
+        animate={{opacity:isLoading?0:1,scale:heroZoom&&isLoading&&!reduced?1.08:1}}
+        transition={{opacity:{duration:reduced?0:.25,ease:[.22,1,.36,1]},scale:{duration:reduced?0:1,ease:[.22,1,.36,1]}}}
+        ref={handleImgRef}
+        src={src}
+        srcSet={LOCAL_IMAGE_SRCSETS[src]}
+        sizes={LOCAL_IMAGE_SRCSETS[src] ? sizes : undefined}
+        width={width ?? intrinsicDims?.width}
+        height={height ?? intrinsicDims?.height}
+        alt={alt}
+        loading={loading}
+        decoding="async"
+        fetchPriority={fetchPriority}
+        referrerPolicy="no-referrer"
+        onLoad={event => {
+          setLoadedSrc(src);
+          if(!reduced&&pending.current===src){pending.current=null;setPreview({source:src,url:event.currentTarget.currentSrc||src});}
+        }}
+        onError={() => setFailedSrc(src)}
+        className={`transition-opacity duration-250 ${className}`}
+      />
+      {preview?.source===src&&!reduced&&<span className="sb-image-soft-preview" aria-hidden="true"><img src={preview.url} alt="" referrerPolicy="no-referrer" className={className}/></span>}
+    </div>
+  );
+}
+
+
+

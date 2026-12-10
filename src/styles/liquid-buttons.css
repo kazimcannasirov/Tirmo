@@ -1,0 +1,50 @@
+/* Keep existing variant colors and hit areas. Only animate a translucent ink layer. */
+.sb-app-shell [data-liquid-relative] { position: relative; }
+
+@property --tirmo-liquid-spread {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.sb-app-shell [data-liquid]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse farthest-corner at var(--tirmo-liquid-x,50%) var(--tirmo-liquid-y,50%),
+    currentColor 0%,
+    currentColor calc(var(--tirmo-liquid-spread) * .86),
+    transparent var(--tirmo-liquid-spread)
+  );
+  opacity: 0;
+  transition: --tirmo-liquid-spread 420ms cubic-bezier(.22,1,.36,1), opacity 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sb-app-shell [data-liquid]:hover:not(:disabled,[aria-disabled=true],[aria-busy=true])::before {
+    --tirmo-liquid-spread: 100%;
+    opacity: .09;
+  }
+}
+.sb-app-shell [data-liquid]:focus-visible:not(:disabled,[aria-disabled=true],[aria-busy=true])::before {
+  --tirmo-liquid-spread: 100%;
+  opacity: .07;
+}
+.sb-app-shell [data-liquid]:active:not(:disabled,[aria-disabled=true],[aria-busy=true])::before {
+  --tirmo-liquid-spread: 100%;
+  opacity: .16;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-app-shell [data-liquid]::before { display: none; }
+}
+@keyframes tirmo-liquid-tap {
+  0% { --tirmo-liquid-spread: 0%; opacity: .2; }
+  65% { --tirmo-liquid-spread: 100%; opacity: .12; }
+  100% { --tirmo-liquid-spread: 100%; opacity: 0; }
+}
+.sb-app-shell [data-liquid-tap]:not(:disabled,[aria-disabled=true],[aria-busy=true])::before {
+  animation: tirmo-liquid-tap 420ms cubic-bezier(.22,1,.36,1);
+}

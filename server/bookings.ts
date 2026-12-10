@@ -1,9 +1,10 @@
 import { hasOwnerRole } from './ownerAuthorization';
 import { requireSalonAccess } from './subscriptions';
+import { addDaysToIsoDate, getBakuClock } from '../src/utils/availability';
 import { canMarkBookingNoShow } from '../src/utils/bookingNoShow';
 import { appendBookingEvent, createBookingEvent } from './bookingEvents';
 import { cancellationNoticeHours, customerChangeAllowed } from '../src/utils/cancellationPolicy';
-import type { BookingDatabase } from './firestoreClient';
+import type { BookingDatabase, BookingTransaction } from './firestoreClient';
 import { ApiError, SERVER_TIME } from './firebaseRest';
 import { executeAtomicBookingTransaction, BookingConflictError, buildSlotLockId, computeBucketRange } from '../src/utils/bookingEngine';
 const validId = (v: unknown): v is string => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
@@ -117,6 +118,7 @@ export async function updateBookingStatus(db: BookingDatabase, uid: string, d: a
     const refs: string[] = [];
     if (d.status === 'cancelled') {
       const { start, end } = bookingInterval(b);
+      await tx.markBookingCancelled(String(b.salonId),String(b.appointmentDate),d.bookingId,start);
       for (const bucket of computeBucketRange(start, end).bucketIndices) refs.push(buildSlotLockId(String(b.salonId), String(b.staffId), String(b.appointmentDate), bucket));
     }
     const locks = await Promise.all(refs.map(ref => tx.get('slotLocks', ref)));
@@ -287,4 +289,62 @@ export async function manualBookingOptions(db: BookingDatabase, uid: string, d: 
       return {slots,...totals};
     });
   } catch(e) { return rescheduleError(e); }
+}
+
+export async function publicNextAvailability(db: BookingDatabase, input: unknown) {
+  strictKeys(input,['day','salonIds']);
+  const {day,salonIds} = input as Record<string, unknown>;
+  if ((day!=='today'&&day!=='tomorrow')||!Array.isArray(salonIds)||
+      !salonIds.length||salonIds.length>8||!salonIds.every(validId)||new Set(salonIds).size!==salonIds.length) invalid();
+  const clock=getBakuClock();
+  const dateIso=day==='today'?clock.dateIso:addDaysToIsoDate(clock.dateIso,1);
+
+  const slots=await Promise.all(salonIds.map(salonId=>db.runTransaction(tx=>nextAvailableTime(tx,salonId,dateIso,clock))));
+  return {dateIso,slots:slots.filter(slot=>slot!==null)};
+}
+
+export async function nextAvailableTime(tx:BookingTransaction,salonId:string,dateIso:string,clock=getBakuClock(),cancelledStarts?:number[]) {
+    const salon=await tx.get('salons',salonId);
+    const raw=salon.data;
+    if(!salon.exists||raw?.approvalStatus!=='approved'||raw.isDemo===true)return null;
+    try { await requireSalonAccess(tx,salonId); }
+    catch(error) { if(error instanceof ApiError&&error.status===402)return null;throw error; }
+    const service=Array.isArray(raw.services)?raw.services.find(service=>service?.isActive!==false):undefined;
+    if(!service||!validId(service.id))return null;
+    try { liveServiceTotals(raw,[service.id]); }
+    catch(error) { if(error instanceof ApiError&&error.code==='invalid-argument')return null;throw error; }
+
+    await tx.lockDay(salonId,dateIso);
+    const [existing,locks]=await Promise.all([tx.queryBookings(salonId,dateIso),tx.querySlotLockIds(salonId,dateIso)]);
+    const occupied=new Set(locks);
+    for(const booking of existing){
+      if(booking.status==='cancelled')continue;
+      let interval;
+      try { interval=bookingInterval(booking); }
+      catch(error) { if(error instanceof ApiError&&error.code==='failed-precondition')return null;throw error; }
+      for(const index of computeBucketRange(interval.start,interval.end).bucketIndices){
+        occupied.add(buildSlotLockId(salonId,String(booking.staffId),dateIso,index));
+      }
+    }
+
+    const firstMinute=dateIso===clock.dateIso?Math.floor(clock.minutesFromMidnight/30)*30+30:0;
+    const candidates=cancelledStarts
+      ? [...new Set(cancelledStarts)].filter(start=>Number.isInteger(start)&&start>=firstMinute&&start<1440).sort((a,b)=>a-b)
+      : Array.from({length:Math.ceil((1440-firstMinute)/30)},(_,i)=>firstMinute+i*30);
+    for(const minute of candidates){
+      const time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+      try {
+        await executeAtomicBookingTransaction({
+          getDoc:async(collection,id)=>collection==='salons'?salon:{exists:occupied.has(id)},
+          setDoc:()=>{},createTimestamp:()=>SERVER_TIME,
+        },{bookingId:'availability-preview',salonId,customerUid:'availability-preview',customerName:'',customerPhone:'',
+          requestedStaffId:null,serviceIds:[service.id],appointmentDate:dateIso,appointmentTime:time,note:'',nowClock:clock});
+        return {salonId,time,serviceName:String(service.name??'')};
+      } catch(error) {
+        if(!(error instanceof BookingConflictError))throw error;
+        if(['SLOT_ALREADY_BOOKED','INVALID_SCHEDULE','PAST_TIME'].includes(error.code))continue;
+        return null;
+      }
+    }
+    return null;
 }

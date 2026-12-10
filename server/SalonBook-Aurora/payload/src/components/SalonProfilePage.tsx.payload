@@ -1,0 +1,1589 @@
+import { salonCategoryLabel } from '../utils/salonCategories';
+import {scrollElementTo} from '../utils/scrollController';
+import { Reveal } from './Reveal';
+import { notifySuccess } from './MotionEnhancer';
+import { useSalonPhotos } from '../hooks/useSalonPhotos';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Clock,
+  Coffee,
+  LogIn,
+  MapPin,
+  Phone,
+  Plus,
+  Star,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import { useFirebase } from '../context/FirebaseContext';
+import {
+  addSalonReviewInFirestore,
+  createBookingInFirestore,
+  fetchRealBookingsForAvailability,
+  fetchSlotLocksByGetDocs,
+  subscribeToSalonReviews,
+  type AvailabilityBookingScope,
+} from '../services/salonService';
+import type {
+  AppView,
+  BookingRecord,
+  Salon,
+  SalonReview,
+  SlotLockRecord,
+} from '../types/salon';
+import {
+  buildAvailabilityCalendarDays,
+  calculateDynamicAvailabilityForDate,
+  formatIsoDateAz,
+  getBakuClock,
+  getQualifiedStaffForServices,
+  type AvailableTimeSlot,
+} from '../utils/availability';
+import {
+  BOOKING_STATUS_META,
+  BookingConflictError,
+  validateBookingSubmissionInput,
+  type BookingInputValidationResult,
+} from '../utils/bookingEngine';
+import {
+  calculateSelectionTotals,
+  formatDurationAz,
+  formatPriceAzn,
+  getSelectedServices,
+  groupServicesByCategory,
+  toggleServiceSelection,
+} from '../utils/salonFilters';
+import {
+  getPublicActiveServices,
+  summarizeStaffScheduleAz,
+} from '../utils/salonScheduling';
+import { IMAGE_SIZES } from '../data/salonImages';
+import { AvailabilityCalendarPicker } from './AvailabilityCalendarPicker';
+import { ImageWithFallback } from './ImageWithFallback';
+
+interface SalonProfilePageProps {
+  salon: Salon;
+  approvedSalons: Salon[];
+  onSelectSalon: (slug: string) => void;
+  onBackToDirectory: () => void;
+  onNavigate?: (view: AppView) => void;
+}
+
+export function SalonProfilePage({
+  salon,
+  approvedSalons,
+  onSelectSalon,
+  onBackToDirectory,
+  onNavigate,
+}: SalonProfilePageProps) {
+  const {
+    user,
+    authReady,
+    authActionLoading,
+    authError,
+    customerProfile,
+    isAdmin,
+    signIn,
+  } = useFirebase();
+
+  const isApprovedReal = !salon.isDemo && salon.approvalStatus === 'approved';
+  const activeServices = useMemo(
+    () => getPublicActiveServices(salon.services),
+    [salon.services]
+  );
+
+  const {photos: salonPhotos} = useSalonPhotos(salon.id,true,!salon.isDemo);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
+    activeServices[0] ? [activeServices[0].id] : []
+  );
+
+  const selectedServices = useMemo(
+    () => getSelectedServices(activeServices, selectedServiceIds),
+    [activeServices, selectedServiceIds]
+  );
+  const qualifiedStaff = useMemo(
+    () => getQualifiedStaffForServices(salon, selectedServices),
+    [salon, selectedServices]
+  );
+
+  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
+    () => qualifiedStaff[0]?.id ?? null
+  );
+
+  // Keep selectedStaffId valid if service selection changes qualified staff list
+  useEffect(() => {
+    if (
+      selectedStaffId !== null &&
+      !qualifiedStaff.some((m) => m.id === selectedStaffId)
+    ) {
+      setSelectedStaffId(qualifiedStaff[0]?.id ?? null);
+    }
+  }, [qualifiedStaff, selectedStaffId]);
+
+  // Asia/Baku live clock (updates every 30s so elapsed slots drop out automatically)
+  const [bakuClock, setBakuClock] = useState(() => getBakuClock());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setBakuClock(getBakuClock());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(
+    () => bakuClock.dateIso
+  );
+  const [selectedSlot, setSelectedSlot] = useState<AvailableTimeSlot | null>(
+    null
+  );
+
+  // Real Firestore bookings & slotLocks state (never mixed with fake/demo bookings)
+  const [realBookings, setRealBookings] = useState<BookingRecord[]>([]);
+  const [slotLocks, setSlotLocks] = useState<SlotLockRecord[]>([]);
+  const [slotLocksActive, setSlotLocksActive] = useState(false);
+  const [bookingScope, setBookingScope] = useState<AvailabilityBookingScope>(
+    salon.isDemo ? 'demo_none' : isApprovedReal ? 'public_unauthenticated' : 'not_approved'
+  );
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [bookingsError, setBookingsError] = useState<string | null>(null);
+
+  // Booking confirmation form state
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [bookingNote, setBookingNote] = useState('');
+  const [bookingFieldErrors, setBookingFieldErrors] = useState<
+    BookingInputValidationResult['errors']
+  >({});
+  const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
+  const [bookingSubmitError, setBookingSubmitError] = useState<string | null>(
+    null
+  );
+  const [confirmedBooking, setConfirmedBooking] =
+    useState<BookingRecord | null>(null);
+
+  useEffect(() => {
+    const profileName = customerProfile?.displayName || user?.displayName || '';
+    const profilePhone = customerProfile?.phone || '';
+    if (profileName && !customerName.trim()) {
+      setCustomerName(profileName);
+    }
+    if (profilePhone && !customerPhone.trim()) {
+      setCustomerPhone(profilePhone);
+    }
+  }, [customerProfile, user]);
+
+  const candidateLockStaff = useMemo(() => {
+    if (selectedStaffId) {
+      return qualifiedStaff.filter((m) => m.id === selectedStaffId);
+    }
+    return qualifiedStaff;
+  }, [qualifiedStaff, selectedStaffId]);
+
+  const reloadAvailabilityData = useCallback(async () => {
+    if (!isApprovedReal) return;
+    try {
+      const [locks, res] = await Promise.all([
+        user
+          ? fetchSlotLocksByGetDocs({
+              salon,
+              staffMembers: candidateLockStaff,
+              dateIso: selectedDateIso,
+            })
+          : Promise.resolve([]),
+        fetchRealBookingsForAvailability({ salon, user, isAdmin }),
+      ]);
+      setSlotLocks(locks);
+      setSlotLocksActive(Boolean(user));
+      setRealBookings(res.bookings);
+      setBookingScope(res.scope);
+    } catch {
+      setSlotLocksActive(false);
+    }
+  }, [isApprovedReal, user, salon, candidateLockStaff, selectedDateIso, isAdmin]);
+
+  // Deterministic getDoc() point lookups for /slotLocks/{lockId} on selected date & staff (signed-in users)
+  useEffect(() => {
+    if (!authReady) return;
+    if (!isApprovedReal || !user) {
+      setSlotLocks([]);
+      setSlotLocksActive(false);
+      return;
+    }
+
+    let cancelled = false;
+    fetchSlotLocksByGetDocs({
+      salon,
+      staffMembers: candidateLockStaff,
+      dateIso: selectedDateIso,
+    })
+      .then((locks) => {
+        if (cancelled) return;
+        setSlotLocks(locks);
+        setSlotLocksActive(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSlotLocks([]);
+        setSlotLocksActive(false);
+        setBookingsError(
+          'Saat kilidlərini yoxlamaq mümkün olmadı. Firestore təhlükəsizlik qaydalarının (/slotLocks) dərc edildiyini yoxlayın.'
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, isApprovedReal, user, salon, candidateLockStaff, selectedDateIso]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (salon.isDemo) {
+      setRealBookings([]);
+      setBookingScope('demo_none');
+      setBookingsLoading(false);
+      setBookingsError(null);
+      return;
+    }
+    if (!isApprovedReal) {
+      setRealBookings([]);
+      setBookingScope('not_approved');
+      setBookingsLoading(false);
+      setBookingsError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setBookingsLoading(true);
+    setBookingsError(null);
+
+    fetchRealBookingsForAvailability({ salon, user, isAdmin })
+      .then((res) => {
+        if (cancelled) return;
+        setRealBookings(res.bookings);
+        setBookingScope(res.scope);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRealBookings([]);
+        setBookingScope(user ? 'own_only' : 'public_unauthenticated');
+        setBookingsError(
+          'Mövcud randevuları Cloud Firestore-dan yoxlamaq mümkün olmadı. Səhifəni yeniləyib yenidən cəhd edin.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setBookingsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, salon, isApprovedReal, user, isAdmin]);
+
+  // Live Firestore reviews merged with static demo reviews
+  const [liveReviews, setLiveReviews] = useState<SalonReview[]>([]);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isApprovedReal) {
+      setLiveReviews([]);
+      return;
+    }
+    const unsub = subscribeToSalonReviews(salon.id, (reviews) => {
+      setLiveReviews(reviews);
+    });
+    return () => unsub();
+  }, [salon.id, isApprovedReal]);
+
+  useEffect(()=>{if(confirmedBooking?.id)notifySuccess('Randevunuz qeydə alındı.');},[confirmedBooking?.id]);
+
+  const allReviews = [...liveReviews, ...salon.reviews];
+
+  const defaultGallery =
+    salon.galleryImages.length > 0 ? salon.galleryImages : [salon.coverImage];
+  const customGallery = ['cover','gallery-1','gallery-2','gallery-3','gallery-4'].map(key=>salonPhotos[key]).filter(Boolean);
+  const gallery = customGallery.length ? customGallery : defaultGallery;
+  const activeImage = gallery[activeImageIndex] ?? gallery[0] ?? salon.coverImage;
+
+  const groupedServices = groupServicesByCategory(activeServices);
+  const totals = calculateSelectionTotals(selectedServices);
+  const selectedStaff =
+    qualifiedStaff.find((m) => m.id === selectedStaffId) ?? null;
+  const selectedStaffSchedule = selectedStaff
+    ? summarizeStaffScheduleAz(selectedStaff.weeklySchedule)
+    : null;
+
+  // Dynamic calendar + time-slot calculation in Asia/Baku timezone (realBookings + slotLocks)
+  const calendarDays = useMemo(
+    () =>
+      buildAvailabilityCalendarDays({
+        salon,
+        selectedServices,
+        selectedStaffId,
+        realBookings,
+        slotLocks,
+        bakuClock,
+      }),
+    [salon, selectedServices, selectedStaffId, realBookings, slotLocks, bakuClock]
+  );
+
+  // Auto-advance selected date if it rolled behind Baku today
+  useEffect(() => {
+    if (selectedDateIso < bakuClock.dateIso) {
+      setSelectedDateIso(bakuClock.dateIso);
+      setSelectedSlot(null);
+    }
+  }, [bakuClock.dateIso, selectedDateIso]);
+
+  const dayAvailability = useMemo(
+    () =>
+      calculateDynamicAvailabilityForDate({
+        salon,
+        selectedServices,
+        selectedStaffId,
+        dateIso: selectedDateIso,
+        realBookings,
+        slotLocks,
+        bakuClock,
+      }),
+    [
+      salon,
+      selectedServices,
+      selectedStaffId,
+      selectedDateIso,
+      realBookings,
+      slotLocks,
+      bakuClock,
+    ]
+  );
+
+  // Clear selectedSlot if it is no longer valid under updated duration/staff/date/locks
+  useEffect(() => {
+    if (
+      selectedSlot &&
+      !dayAvailability.slots.some(
+        (s) =>
+          s.startTime === selectedSlot.startTime &&
+          s.endTime === selectedSlot.endTime
+      )
+    ) {
+      setSelectedSlot(null);
+    }
+  }, [dayAvailability.slots, selectedSlot]);
+
+  const handleToggleService = (serviceId: string) => {
+    setSelectedServiceIds((prev) => toggleServiceSelection(prev, serviceId));
+    setSelectedSlot(null);
+    setBookingSubmitError(null);
+    setConfirmedBooking(null);
+  };
+
+  const handleSelectStaff = (staffId: string | null) => {
+    setSelectedStaffId(staffId);
+    setSelectedSlot(null);
+    setBookingSubmitError(null);
+    setConfirmedBooking(null);
+  };
+
+  const handleConfirmBooking = async (e: FormEvent) => {
+    e.preventDefault();
+    setBookingSubmitError(null);
+    setConfirmedBooking(null);
+
+    if (!isApprovedReal) {
+      setBookingSubmitError(
+        'Yalnız təsdiqlənmiş real salonlar üçün onlayn randevu təsdiqlənə bilər.'
+      );
+      return;
+    }
+
+    if (!user) {
+      setBookingSubmitError(
+        'Randevunu təsdiqləmək üçün əvvəlcə Google hesabınızla daxil olun.'
+      );
+      return;
+    }
+
+    const validation = validateBookingSubmissionInput({
+      serviceIds: selectedServices.map((s) => s.id),
+      totalDurationMinutes: totals.totalDurationMinutes,
+      dateIso: selectedDateIso,
+      appointmentTime: selectedSlot?.startTime ?? null,
+      customerName,
+      customerPhone,
+      note: bookingNote,
+    });
+
+    if (!validation.isValid) {
+      setBookingFieldErrors(validation.errors);
+      setBookingSubmitError(
+        validation.errors.services ||
+          validation.errors.dateTime ||
+          'Zəhmət olmasa tələb olunan məlumatları düzgün doldurun.'
+      );
+      return;
+    }
+
+    setBookingFieldErrors({});
+    setIsBookingSubmitting(true);
+
+    try {
+      const created = await createBookingInFirestore({
+        salon,
+        customerName,
+        customerPhone,
+        staffId: selectedStaffId,
+        serviceIds: selectedServices.map((s) => s.id),
+        appointmentDate: selectedDateIso,
+        appointmentTime: selectedSlot!.startTime,
+        note: bookingNote,
+      });
+
+      setConfirmedBooking(created);
+      setSelectedSlot(null);
+      setBookingNote('');
+      await reloadAvailabilityData();
+    } catch (err) {
+      await reloadAvailabilityData();
+      if (err instanceof BookingConflictError) {
+        setBookingSubmitError(err.message);
+      } else {
+        setBookingSubmitError(
+          'Randevunu Cloud Firestore bazasında təsdiqləmək mümkün olmadı. Səhifəni yeniləyib yenidən cəhd edin.'
+        );
+      }
+    } finally {
+      setIsBookingSubmitting(false);
+    }
+  };
+
+  const handleReviewSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !isApprovedReal || reviewComment.trim().length < 3) return;
+    setReviewSubmitting(true);
+    try {
+      await addSalonReviewInFirestore(
+        salon,
+        {
+          serviceName: selectedServices[0]?.name ?? salon.categoryLabel,
+          rating: reviewRating,
+          comment: reviewComment,
+        },
+        user
+      );
+      setReviewComment('');
+      setReviewRating(5);
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  const selectedDateFormatted = formatIsoDateAz(selectedDateIso);
+
+  return (
+    <div className="sb-quiet-page sb-salon-profile max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-[48px] lg:py-[84px]">
+      {/* Breadcrumb + Quick Approved Salon Switcher + Status Banner */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+        <button
+          type="button"
+          onClick={onBackToDirectory}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[color:var(--sb-ink)] transition-colors cursor-pointer self-start"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Salonlara qayıt</span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {approvedSalons.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <label
+                htmlFor="approved-salon-switcher"
+                className="text-xs font-semibold text-[color:var(--sb-muted)] whitespace-nowrap"
+              >
+                Təsdiqlənmiş salon:
+              </label>
+              <select
+                id="approved-salon-switcher"
+                value={isApprovedReal ? salon.slug : ''}
+                onChange={(e) => {
+                  if (e.target.value) onSelectSalon(e.target.value);
+                }}
+                className="h-10 max-w-full px-2.5 text-xs font-semibold bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] focus:border-[color:var(--sb-border)] focus:outline-none"
+              >
+                {!isApprovedReal && (
+                  <option value="">Təsdiqlənmiş salon seçin...</option>
+                )}
+                {approvedSalons.map((s) => (
+                  <option key={s.id} value={s.slug}>
+                    {s.name} ({s.city})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {salon.isDemo ? (
+            <p className="text-xs font-semibold text-[color:var(--sb-accent)] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] px-3 py-1.5 rounded-[18px]">
+              Nümunə salon profili · Yerli demo məlumat
+            </p>
+          ) : !isApprovedReal ? (
+            <p className="text-xs font-semibold text-[color:var(--sb-accent)] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] px-3 py-1.5 rounded-[18px]">
+              Sahib önizləməsi · Status: Yoxlanış gözləyir
+            </p>
+          ) : (
+            <p className="sb-copy text-xs font-semibold text-[#2D6A4F] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] px-3 py-1.5 rounded-[18px]">Təsdiqlənmiş salon</p>
+          )}
+        </div>
+      </div>
+
+      {/* Salon Editorial Header & Gallery */}
+      <section className="space-y-8 pb-10 lg:pb-14 border-b border-[color:var(--sb-border)]">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-2.5 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-medium text-[color:var(--sb-accent)] pb-3">
+              <span>{salon.categories.map(salonCategoryLabel).join(' · ')}{salon.unisex ? ' · Unisex / Ailəvi' : ''}</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[color:var(--sb-muted)]">
+                {salon.district}, {salon.city}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[color:var(--sb-ink)]">
+                {salon.isOpenNow
+                  ? `Hazırda açıqdır (${salon.todayHours})`
+                  : `Hazırda bağlıdır (${salon.todayHours})`}
+              </span>
+            </div>
+
+            <Reveal as="h1" className="sb-display text-[2.8rem] sm:text-6xl lg:text-[5rem] leading-[1.02] tracking-[-0.045em] text-[color:var(--sb-ink)] break-words">
+              {salon.name}
+            </Reveal>
+
+            <p className="text-base sm:text-lg text-[color:var(--sb-muted)] leading-relaxed max-w-2xl">
+              {salon.tagline}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-sm text-[color:var(--sb-ink)] tabular-nums min-w-0 max-w-full">
+            <div className="inline-flex items-center gap-1.5 font-semibold">
+              <Star
+                className="w-4 h-4 fill-[#AD8B60] text-[color:var(--sb-accent)]"
+                aria-hidden="true"
+              />
+              <span>{salon.rating > 0 ? salon.rating.toFixed(1) : 'Yeni'}</span>
+              <span className="font-normal text-[color:var(--sb-muted)]">
+                ({salon.reviewCount + liveReviews.length} rəy)
+              </span>
+            </div>
+            <span className="text-[color:var(--sb-ink)]/25" aria-hidden="true">
+              |
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[color:var(--sb-muted)] min-w-0 break-words">
+              <MapPin className="w-4 h-4 text-[color:var(--sb-accent)]" aria-hidden="true" />
+              {salon.address}
+            </span>
+          </div>
+        </div>
+
+        {/* Gallery Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-3 lg:h-[490px]">
+          <div className="lg:col-span-9 relative aspect-[4/3] sm:aspect-[16/9] lg:aspect-auto lg:h-full min-h-0 overflow-hidden rounded-tl-[3rem] lg:rounded-tl-[6rem] border border-[color:var(--sb-border)] bg-[var(--sb-soft)]">
+            <ImageWithFallback
+              loading="eager" fetchPriority="high"
+              sizes={IMAGE_SIZES.profileMainGallery}
+              src={activeImage}
+              alt={`${salon.name} interyer görüntüsü`}
+              fallbackTitle={salon.name}
+              className="w-full h-full object-cover lg:absolute lg:inset-0"
+            />
+          </div>
+
+          <div className="lg:col-span-3 grid grid-cols-3 lg:grid-cols-1 lg:auto-rows-fr gap-3 lg:h-full min-h-0">
+            {gallery.map((imgSrc, index) => {
+              const isSelected = index === activeImageIndex;
+              return (
+                <button
+                  key={`${salon.id}-img-${index}`}
+                  type="button"
+                  onClick={() => setActiveImageIndex(index)}
+                  aria-label={`Qalereya şəkli ${index + 1}`}
+                  aria-pressed={isSelected}
+                  className={`relative aspect-[4/3] lg:aspect-auto lg:h-full min-h-0 overflow-hidden rounded-[18px] border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-[color:var(--sb-border)] ring-2 ring-[#AD8B60]'
+                      : 'border-[color:var(--sb-border)]'
+                  }`}
+                >
+                  <ImageWithFallback
+                    loading="lazy"
+                    sizes={IMAGE_SIZES.profileThumbGallery}
+                    src={imgSrc}
+                    alt={`${salon.name} foto ${index + 1}`}
+                    fallbackTitle={salon.name}
+                    className="w-full h-full object-cover lg:absolute lg:inset-0"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Main 2-Column Content & Selection Summary */}
+      <div className="sb-booking-layout pt-10 lg:pt-14 grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-14 items-start">
+        {/* Left Column: Step 1 Services, Step 2 Staff, Step 3 Calendar & Dynamic Slots, About, Reviews */}
+        <div className="sb-booking-details lg:col-span-7 xl:col-span-8 min-w-0 space-y-14">
+          {/* 1. Service Selection (Active Services Only) */}
+          <section aria-labelledby="services-heading" className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                
+                <Reveal as="h2"
+                  id="services-heading"
+                  className="sb-display text-[2rem] sm:text-[2.6rem] leading-tight tracking-[-0.025em] text-[color:var(--sb-ink)]"
+                >
+                  Xidmətləri seçin
+                </Reveal>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                
+                {totals.serviceCount > 0 && (
+                  <a
+                    href="#randevu-formasi"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      scrollElementTo(document.getElementById('randevu-formasi'),!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                    }}
+                    className="lg:hidden text-xs font-semibold text-[color:var(--sb-error)] whitespace-nowrap shrink-0 tabular-nums"
+                  >
+                    Seçim icmalı ({formatPriceAzn(totals.totalPriceAzn)}) ↓
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {activeServices.length === 0 ? (
+              <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 text-center space-y-1.5">
+                <p className="text-sm font-semibold text-[color:var(--sb-ink)]">
+                  Hazırda aktiv xidmət yoxdur
+                </p>
+                <p className="sb-copy text-xs text-[color:var(--sb-muted)]">Aktiv xidmətlər əlavə edildikdə burada görünəcək.</p>
+              </div>
+            ) : (
+              <div className="space-y-8">
+                {groupedServices.map((group) => (
+                  <div key={group.category} className="space-y-3">
+                    <Reveal as="h3" className="sb-eyebrow pb-3 border-b border-[color:var(--sb-border)]">
+                      {group.category}
+                    </Reveal>
+
+                    <div className="divide-y divide-[#392B26]/15 border-y border-[color:var(--sb-border)] bg-[var(--sb-card)]/40">
+                      {group.items.map((service) => {
+                        const isSelected = selectedServiceIds.includes(
+                          service.id
+                        );
+                        return (
+                          <div
+                            key={service.id}
+                            className={`px-3 py-5 sm:px-5 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                              isSelected ? 'bg-[var(--sb-soft)]/70' : ''
+                            }`}
+                          >
+                            <div className="space-y-1 max-w-xl">
+                              <h4 className="text-base sm:text-lg font-semibold text-[color:var(--sb-ink)]">
+                                {service.name}
+                              </h4>
+                              <p className="text-sm text-[color:var(--sb-muted)] leading-relaxed">
+                                {service.description}
+                              </p>
+                              <p className="text-xs font-medium text-[color:var(--sb-muted)] inline-flex items-center gap-1 pt-0.5 tabular-nums">
+                                <Clock
+                                  className="w-3.5 h-3.5 text-[color:var(--sb-accent)]"
+                                  aria-hidden="true"
+                                />
+                                {formatDurationAz(service.durationMinutes)}
+                              </p>
+                            </div>
+
+                            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0">
+                              <span className="text-base font-bold text-[color:var(--sb-ink)] tabular-nums">
+                                {formatPriceAzn(service.priceAzn)}
+                              </span>
+
+                              <button
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => handleToggleService(service.id)}
+                                aria-label={
+                                  isSelected
+                                    ? `${service.name} xidmətini çıxar`
+                                    : `${service.name} xidmətini seç`
+                                }
+                                className={`inline-flex items-center gap-1.5 min-h-11 px-4 py-2 text-xs font-semibold rounded-full transition-colors cursor-pointer whitespace-nowrap ${
+                                  isSelected
+                                    ? 'bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] '
+                                    : 'bg-[var(--sb-bg)] text-[color:var(--sb-ink)] border border-[color:var(--sb-border)] '
+                                }`}
+                              >
+                                {isSelected ? (
+                                  <>
+                                    <Check
+                                      className="w-3.5 h-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Seçildi</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus
+                                      className="w-3.5 h-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Seç</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 2. Qualified Staff Selection */}
+          <section
+            aria-labelledby="staff-heading"
+            className="space-y-5 pt-4 border-t border-[color:var(--sb-border)]"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                
+                <Reveal as="h2"
+                  id="staff-heading"
+                  className="sb-display text-[2rem] sm:text-[2.6rem] leading-tight tracking-[-0.025em] text-[color:var(--sb-ink)]"
+                >
+                  Usta seçimi və iş cədvəli
+                </Reveal>
+              </div>
+              
+            </div>
+
+            {qualifiedStaff.length === 0 ? (
+              <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-6 space-y-1.5">
+                <p className="text-sm font-semibold text-[color:var(--sb-ink)]">
+                  Bu salon üçün hələ aktiv usta əlavə edilməyib
+                </p>
+                <p className="sb-copy text-xs text-[color:var(--sb-muted)]">Usta əlavə edildikdən sonra boş saatlar görünəcək.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <button
+                    type="button"
+                    aria-pressed={selectedStaffId === null}
+                    onClick={() => handleSelectStaff(null)}
+                    className={`text-left p-4 rounded-[18px] border transition-colors cursor-pointer ${
+                      selectedStaffId === null
+                        ? 'bg-[var(--sb-soft)] border-[color:var(--sb-border)]'
+                        : 'bg-[var(--sb-card)] border-[color:var(--sb-border)] '
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-[color:var(--sb-ink)]">
+                        Fərqi yoxdur
+                      </span>
+                      {selectedStaffId === null && (
+                        <Check
+                          className="w-4 h-4 text-[color:var(--sb-ink)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                    <p className="sb-copy text-xs text-[color:var(--sb-muted)] mt-1">Seçilmiş vaxtda uyğun usta avtomatik təyin olunur.</p>
+                  </button>
+
+                  {qualifiedStaff.map((member) => {
+                    const isSelected = selectedStaffId === member.id;
+                    const summary = summarizeStaffScheduleAz(
+                      member.weeklySchedule
+                    );
+                    return (
+                      <button
+                        key={member.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectStaff(member.id)}
+                        className={`text-left p-4 rounded-[18px] border transition-colors cursor-pointer space-y-2 ${
+                          isSelected
+                            ? 'bg-[var(--sb-soft)] border-[color:var(--sb-border)]'
+                            : 'bg-[var(--sb-card)] border-[color:var(--sb-border)] '
+                        }`}
+                      >
+                        <div>
+                          {salonPhotos['staff-'+member.id] && (
+                            <div className="w-12 h-12 rounded-full overflow-hidden mb-3">
+                              <ImageWithFallback
+                                src={salonPhotos['staff-'+member.id]}
+                                alt={member.fullName}
+                                width={48}
+                                height={48}
+                                sizes={IMAGE_SIZES.staffPortrait}
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-sm text-[color:var(--sb-ink)]">
+                              {member.fullName}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--sb-ink)] tabular-nums">
+                              <Star
+                                className="w-3.5 h-3.5 fill-[#AD8B60] text-[color:var(--sb-accent)]"
+                                aria-hidden="true"
+                              />
+                              {member.rating > 0
+                                ? member.rating.toFixed(1)
+                                : 'Yeni'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[color:var(--sb-muted)] mt-0.5 tabular-nums">
+                            {member.role} · {member.experienceYears} il təcrübə
+                          </p>
+                        </div>
+
+                        <div className="pt-2 border-t border-[color:var(--sb-border)] space-y-1 text-[11px] text-[color:var(--sb-muted)] tabular-nums">
+                          <p className="inline-flex items-center gap-1.5 text-[color:var(--sb-ink)] font-medium">
+                            <CalendarClock
+                              className="w-3.5 h-3.5 text-[color:var(--sb-accent)] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{summary.workingDaysSummary}</span>
+                          </p>
+                          {(summary.breakSummary || summary.daysOffSummary) && (
+                            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[color:var(--sb-muted)]">
+                              {summary.breakSummary && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Coffee
+                                    className="w-3 h-3 text-[color:var(--sb-accent)]"
+                                    aria-hidden="true"
+                                  />
+                                  {summary.breakSummary}
+                                </span>
+                              )}
+                              {summary.daysOffSummary && (
+                                <span className="text-[#B3392D]">
+                                  {summary.daysOffSummary}
+                                </span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Detailed 7-day schedule table for selected specialist */}
+                {selectedStaff &&
+                  selectedStaff.weeklySchedule &&
+                  selectedStaff.weeklySchedule.length > 0 && (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[color:var(--sb-border)]">
+                        <div className="inline-flex items-center gap-2">
+                          <UserCheck
+                            className="w-4 h-4 text-[color:var(--sb-accent)]"
+                            aria-hidden="true"
+                          />
+                          <Reveal as="h3" className="text-sm font-bold text-[color:var(--sb-ink)]">
+                            {selectedStaff.fullName} — həftəlik iş cədvəli
+                          </Reveal>
+                        </div>
+                        <span className="text-xs font-medium text-[color:var(--sb-accent)]">
+                          {selectedStaff.role}
+                        </span>
+                      </div>
+
+                      <div className="divide-y divide-[#392B26]/10 text-xs sm:text-sm">
+                        {selectedStaff.weeklySchedule.map((day) => (
+                          <div
+                            key={day.dayKey}
+                            className="py-2 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="font-medium text-[color:var(--sb-ink)] min-w-[130px]">
+                              {day.dayLabel}
+                            </span>
+
+                            {day.isDayOff ? (
+                              <span className="text-xs font-semibold text-[color:var(--sb-error)]">
+                                İstirahət günü
+                              </span>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                                <span className="font-semibold text-[color:var(--sb-ink)]">
+                                  {day.startTime} – {day.endTime}
+                                </span>
+                                {day.hasBreak && (
+                                  <span className="text-xs text-[color:var(--sb-muted)]">
+                                    (Fasilə: {day.breakStart} – {day.breakEnd})
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+              </div>
+            )}
+          </section>
+
+          {/* 3. Dynamic Calendar & Available Time Slots (Asia/Baku) */}
+          <AvailabilityCalendarPicker
+            isDemoSalon={Boolean(salon.isDemo)}
+            isApprovedRealSalon={isApprovedReal}
+            selectedDateIso={selectedDateIso}
+            onSelectDate={(dateIso) => {
+              setSelectedDateIso(dateIso);
+              setBookingSubmitError(null);
+              setConfirmedBooking(null);
+            }}
+            selectedSlotStartTime={selectedSlot?.startTime ?? null}
+            onSelectSlot={(slot) => {
+              setSelectedSlot(slot);
+              setBookingSubmitError(null);
+              setConfirmedBooking(null);
+            }}
+            calendarDays={calendarDays}
+            dayAvailability={dayAvailability}
+            bookingsLoading={bookingsLoading}
+            bookingsError={bookingsError}
+            bookingScope={bookingScope}
+            slotLocksActive={slotLocksActive}
+            selectedStaffName={selectedStaff?.fullName ?? null}
+          />
+
+          {/* 4. About, Working Hours & Contact */}
+          <section
+            aria-labelledby="about-salon-heading"
+            className="space-y-6 pt-4 border-t border-[color:var(--sb-border)]"
+          >
+            <Reveal as="h2"
+              id="about-salon-heading"
+              className="sb-display text-[2rem] sm:text-[2.6rem] leading-tight tracking-[-0.025em] text-[color:var(--sb-ink)]"
+            >
+              Salon haqqında
+            </Reveal>
+
+            <p className="text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">
+              {salon.description}
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-3">
+                <Reveal as="h3" className="text-sm font-bold text-[color:var(--sb-ink)]">
+                  Üstünlüklər və standartlar
+                </Reveal>
+                <ul className="space-y-2 text-sm text-[color:var(--sb-muted)]">
+                  {salon.highlights.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check
+                        className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-4">
+                <div className="space-y-2.5">
+                  <Reveal as="h3" className="text-sm font-bold text-[color:var(--sb-ink)]">
+                    Salonun ümumi iş saatları
+                  </Reveal>
+                  <ul className="space-y-1.5 text-sm">
+                    {salon.workingHours.map((wh) => (
+                      <li
+                        key={wh.dayLabel}
+                        className="flex items-center justify-between gap-4 text-[color:var(--sb-muted)] tabular-nums"
+                      >
+                        <span>{wh.dayLabel}</span>
+                        <span
+                          className={
+                            wh.isClosed
+                              ? 'text-[color:var(--sb-error)] font-medium'
+                              : 'text-[color:var(--sb-ink)] font-medium'
+                          }
+                        >
+                          {wh.isClosed ? 'İstirahət günü' : wh.hours}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-3 border-t border-[color:var(--sb-border)] space-y-1.5 text-xs text-[color:var(--sb-muted)]">
+                  <p className="inline-flex items-center gap-1.5 text-[color:var(--sb-ink)] font-medium tabular-nums">
+                    <Phone
+                      className="w-3.5 h-3.5 text-[color:var(--sb-accent)]"
+                      aria-hidden="true"
+                    />
+                    {salon.phone}
+                  </p>
+                  {salon.instagramHandle && (
+                    <p>Instagram: {salon.instagramHandle}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 5. Verified Reviews + Interactive Review Form */}
+          <section
+            aria-labelledby="reviews-heading"
+            className="space-y-5 pt-4 border-t border-[color:var(--sb-border)]"
+          >
+            <div className="flex items-center justify-between">
+              <Reveal as="h2"
+                id="reviews-heading"
+                className="sb-display text-[2rem] sm:text-[2.6rem] leading-tight tracking-[-0.025em] text-[color:var(--sb-ink)]"
+              >
+                Müştəri rəyləri
+              </Reveal>
+              <span className="text-sm font-semibold text-[color:var(--sb-ink)] tabular-nums">
+                {salon.rating > 0 ? salon.rating.toFixed(1) : 'Yeni'} ·{' '}
+                {salon.reviewCount + liveReviews.length} rəy
+              </span>
+            </div>
+
+            {user && isApprovedReal && (
+              <form
+                onSubmit={handleReviewSubmit}
+                className="bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <label
+                    htmlFor="salon-review-comment"
+                    className="text-xs font-semibold text-[color:var(--sb-ink)]"
+                  >
+                    Təcrübənizi paylaşın
+                  </label>
+                  <select
+                    aria-label="Qiymət"
+                    value={reviewRating}
+                    onChange={(e) => setReviewRating(Number(e.target.value))}
+                    className="h-8 px-2 text-xs bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] tabular-nums"
+                  >
+                    <option value={5}>5 ulduz</option>
+                    <option value={4}>4 ulduz</option>
+                    <option value={3}>3 ulduz</option>
+                    <option value={2}>2 ulduz</option>
+                    <option value={1}>1 ulduz</option>
+                  </select>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="salon-review-comment"
+                    type="text"
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Xidmət və usta barədə rəyiniz..."
+                    className="flex-1 h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      reviewSubmitting || reviewComment.trim().length < 3
+                    }
+                    className="px-4 py-2 text-xs font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {reviewSubmitting ? 'Göndərilir...' : 'Rəy əlavə et'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {allReviews.length === 0 ? (
+              <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-6 text-xs sm:text-sm text-[color:var(--sb-muted)]">
+                Bu salon üçün hələ müştəri rəyi yazılmayıb.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {allReviews.map((review) => (
+                  <Reveal as="article"
+                    key={review.id}
+                    className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <Reveal as="h3" className="text-sm font-bold text-[color:var(--sb-ink)]">
+                          {review.authorName}
+                        </Reveal>
+                        <p className="text-xs text-[color:var(--sb-muted)]">
+                          {review.serviceName} · {review.dateLabel}
+                        </p>
+                      </div>
+                      <div
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--sb-ink)] tabular-nums"
+                        aria-label={`${review.rating} ulduz`}
+                      >
+                        <Star
+                          className="w-3.5 h-3.5 fill-[#AD8B60] text-[color:var(--sb-accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>{review.rating.toFixed(1)}</span>
+                      </div>
+                    </div>
+                    <p className="text-sm text-[color:var(--sb-muted)] leading-relaxed">
+                      “{review.comment}”
+                    </p>
+                  </Reveal>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Booking form stays within its grid rows; lower sections must never slide behind it. */}
+        <aside
+          id="randevu-formasi"
+          className="lg:col-span-5 xl:col-span-4 min-w-0 scroll-mt-24"
+        >
+          <div
+            aria-label="Randevu təsdiqi və xidmət icmalı"
+            className="sb-booking-summary bg-[var(--sb-card)] border border-[color:var(--sb-border)] border-t-2 border-t-[#8C6D46] rounded-t-[1.5rem] rounded-b-md p-5 sm:p-7 space-y-6 shadow-[0_12px_45px_-35px_rgba(57,43,38,0.35)]"
+          >
+            <div className="pb-4 border-b border-[color:var(--sb-border)]">
+              
+              <Reveal as="h2" className="sb-display text-[2rem] sm:text-[2.3rem] leading-tight tracking-[-0.025em] text-[color:var(--sb-ink)] mt-1">
+                Randevu icmalı
+              </Reveal>
+            </div>
+
+            {confirmedBooking ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="space-y-4 bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] p-4"
+              >
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2
+                    className="sb-success-mark w-5 h-5 text-[#2D6A4F] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-[color:var(--sb-ink)]">
+                      Randevunuz uğurla qeydə alındı
+                    </p>
+                    <p className="sb-copy text-xs text-[color:var(--sb-muted)] leading-relaxed">Randevunuzu profilinizdə izləyə bilərsiniz.</p>
+                  </div>
+                </div>
+
+                <dl className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-3.5 space-y-2 text-xs tabular-nums">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[color:var(--sb-muted)]">Status</dt>
+                    <dd
+                      className={`font-semibold px-2 py-0.5 rounded-sm border ${
+                        BOOKING_STATUS_META[confirmedBooking.status].bgClass
+                      } ${
+                        BOOKING_STATUS_META[confirmedBooking.status].textClass
+                      } ${
+                        BOOKING_STATUS_META[confirmedBooking.status].borderClass
+                      }`}
+                    >
+                      {BOOKING_STATUS_META[confirmedBooking.status].label}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[color:var(--sb-muted)]">Tarix</dt>
+                    <dd className="font-semibold text-[color:var(--sb-ink)]">
+                      {formatIsoDateAz(confirmedBooking.appointmentDate).shortLabel}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[color:var(--sb-muted)]">Saat (Bakı)</dt>
+                    <dd className="font-semibold text-[color:var(--sb-ink)]">
+                      {confirmedBooking.appointmentTime} –{' '}
+                      {confirmedBooking.endTime}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-[color:var(--sb-muted)]">Usta</dt>
+                    <dd className="font-semibold text-[color:var(--sb-ink)]">
+                      {confirmedBooking.staffName}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <dt className="text-[color:var(--sb-muted)]">Xidmətlər</dt>
+                    <dd className="font-semibold text-[color:var(--sb-ink)] text-right">
+                      {confirmedBooking.serviceNames.join(', ')}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[color:var(--sb-border)]">
+                    <dt className="font-semibold text-[color:var(--sb-ink)]">Cəmi məbləğ</dt>
+                    <dd className="text-sm font-bold text-[color:var(--sb-ink)]">
+                      {formatPriceAzn(confirmedBooking.totalPriceAzn)}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onNavigate) {
+                        onNavigate({ name: 'customerProfile' });
+                      } else {
+                        window.location.hash = '#randevularim';
+                      }
+                      window.setTimeout(() => {
+                        scrollElementTo(document.getElementById('randevularim'),!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                      }, 80);
+                    }}
+                    className="sb-button-primary flex-1 min-h-11 py-2.5 px-4 text-xs font-semibold"
+                  >
+                    Randevularıma bax
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmedBooking(null)}
+                    className="sb-button-outline min-h-11 py-2.5 px-4 text-xs font-semibold"
+                  >
+                    Yeni randevu
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Selected Services Summary */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[color:var(--sb-ink)]">
+                    <span>Seçilmiş xidmətlər</span>
+                    <span className="tabular-nums text-[color:var(--sb-muted)]">
+                      {totals.serviceCount} xidmət
+                    </span>
+                  </div>
+
+                  {selectedServices.length === 0 ? (
+                    <p className="sb-copy text-xs text-[color:var(--sb-muted)] bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-3">Davam etmək üçün ən azı bir xidmət seçin.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {selectedServices.map((srv) => (
+                        <li
+                          key={srv.id}
+                          className="flex items-start justify-between gap-2 text-xs bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-2.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[color:var(--sb-ink)]">
+                              {srv.name}
+                            </p>
+                            <p className="text-[color:var(--sb-muted)] tabular-nums mt-0.5">
+                              {formatDurationAz(srv.durationMinutes)} ·{' '}
+                              {formatPriceAzn(srv.priceAzn)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleService(srv.id)}
+                            aria-label={`${srv.name} xidmətini siyahıdan sil`}
+                            className="p-1 text-[color:var(--sb-muted)] transition-colors cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {bookingFieldErrors.services && (
+                    <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)]">
+                      {bookingFieldErrors.services}
+                    </p>
+                  )}
+                </div>
+
+                {/* Selected Staff & Schedule Summary */}
+                <div className="space-y-2 pt-2 border-t border-[color:var(--sb-border)]">
+                  <span className="block text-xs font-semibold text-[color:var(--sb-ink)]">
+                    Seçilmiş usta
+                  </span>
+                  <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-3 space-y-1 text-xs">
+                    <p className="font-bold text-[color:var(--sb-ink)]">
+                      {selectedStaff ? selectedStaff.fullName : 'Fərqi yoxdur'}
+                    </p>
+                    {selectedStaff && selectedStaffSchedule ? (
+                      <p className="text-[color:var(--sb-muted)] tabular-nums">
+                        {selectedStaff.role} ·{' '}
+                        {selectedStaffSchedule.workingDaysSummary}
+                      </p>
+                    ) : (
+                      <p className="sb-copy text-[color:var(--sb-muted)]">Boş olan uyğun usta avtomatik təyin ediləcək.</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Selected Date & Dynamic Time Slot */}
+                <div className="space-y-2 pt-2 border-t border-[color:var(--sb-border)]">
+                  <span className="block text-xs font-semibold text-[color:var(--sb-ink)]">
+                    Seçilmiş tarix və saat (Bakı vaxtı)
+                  </span>
+                  <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-3 space-y-1 text-xs tabular-nums">
+                    <p className="font-bold text-[color:var(--sb-ink)] inline-flex items-center gap-1.5">
+                      <Calendar
+                        className="w-3.5 h-3.5 text-[color:var(--sb-accent)]"
+                        aria-hidden="true"
+                      />
+                      <span>{selectedDateFormatted.longLabel}</span>
+                    </p>
+                    {selectedSlot ? (
+                      <p className="text-[#2D6A4F] font-semibold">
+                        Seçilmiş vaxt: {selectedSlot.startTime} –{' '}
+                        {selectedSlot.endTime}
+                      </p>
+                    ) : (
+                      <p className="text-[color:var(--sb-muted)]">
+                        {dayAvailability.slots.length > 0
+                          ? 'Addım 3-dən uyğun başlanğıc saatı seçin.'
+                          : 'Bu tarixdə uyğun boş saat yoxdur.'}
+                      </p>
+                    )}
+                  </div>
+                  {bookingFieldErrors.dateTime && (
+                    <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)]">
+                      {bookingFieldErrors.dateTime}
+                    </p>
+                  )}
+                </div>
+
+                {/* Booking Submission Form */}
+                <form
+                  onSubmit={handleConfirmBooking}
+                  noValidate
+                  className="pt-4 border-t border-[color:var(--sb-border)] space-y-4"
+                >
+                  <div className="space-y-1.5 text-sm">
+                    <div className="flex items-center justify-between text-[color:var(--sb-muted)]">
+                      <span>Ümumi müddət</span>
+                      <span className="font-medium text-[color:var(--sb-ink)] tabular-nums">
+                        {formatDurationAz(totals.totalDurationMinutes)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[color:var(--sb-ink)]">
+                        Ümumi məbləğ
+                      </span>
+                      <span className="sb-display text-3xl text-[color:var(--sb-ink)] tabular-nums">
+                        {formatPriceAzn(totals.totalPriceAzn)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {!isApprovedReal ? (
+                    <div className="bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] p-3.5 space-y-1.5 text-xs text-[color:var(--sb-muted)] leading-relaxed">
+                      <p className="font-semibold text-[color:var(--sb-ink)]">
+                        {salon.isDemo
+                          ? 'Nümunə salon üçün onlayn bron bağlıdır'
+                          : 'Salon hələ təsdiqlənməyib'}
+                      </p>
+                      <p>
+                        {salon.isDemo
+                          ? 'Real randevu qeydə almaq üçün yuxarıdakı siyahıdan təsdiqlənmiş real salon seçin. Saxta randevu yaradılmır.'
+                          : 'Moderator təsdiqindən sonra bu salona real randevu təsdiqləmək aktivləşəcək.'}
+                      </p>
+                    </div>
+                  ) : !user ? (
+                    <div className="bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] p-4 space-y-3">
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-[color:var(--sb-ink)]">
+                          Google hesabı ilə giriş tələb olunur
+                        </p>
+                        <p className="sb-copy text-xs text-[color:var(--sb-muted)] leading-relaxed">Randevunu təsdiqləmək üçün Google hesabınızla daxil olun.</p>
+                      </div>
+                      {authError && (
+                        <p
+                          role="alert"
+                          className="text-xs font-medium text-[#B3392D]"
+                        >
+                          {authError}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        disabled={authActionLoading}
+                        onClick={() => void signIn()}
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {authActionLoading
+                            ? 'Daxil olunur...'
+                            : 'Google ilə daxil ol'}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 pt-1">
+                      <div>
+                        <div className="sb-floating-field">
+                        <input
+                          id="booking-customer-name"
+                          aria-invalid={Boolean(bookingFieldErrors.customerName)}
+                          aria-describedby={bookingFieldErrors.customerName ? "booking-customer-name-error" : undefined}
+                          type="text"
+                          maxLength={80}
+                          value={customerName}
+                          onChange={(e) => {
+                            setCustomerName(e.target.value);
+                            if (bookingFieldErrors.customerName) {
+                              setBookingFieldErrors((prev) => ({
+                                ...prev,
+                                customerName: undefined,
+                              }));
+                            }
+                          }}
+                          placeholder="Məs: Nigar Əliyeva"
+                          className="w-full h-11 px-3 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)] focus:outline-none"
+                        />
+                        <label
+                          htmlFor="booking-customer-name"
+                          className="sb-floating-label"
+                        >
+                          Ad və soyad *
+                        </label>
+                        </div>
+                        {bookingFieldErrors.customerName && (
+                          <p id="booking-customer-name-error"
+                            role="alert"
+                            className="text-xs font-medium text-[color:var(--sb-error)] mt-1"
+                          >
+                            {bookingFieldErrors.customerName}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="sb-floating-field">
+                        <input
+                          id="booking-customer-phone"
+                          aria-invalid={Boolean(bookingFieldErrors.customerPhone)}
+                          aria-describedby={bookingFieldErrors.customerPhone ? "booking-customer-phone-error" : undefined}
+                          type="tel"
+                          maxLength={30}
+                          value={customerPhone}
+                          onChange={(e) => {
+                            setCustomerPhone(e.target.value);
+                            if (bookingFieldErrors.customerPhone) {
+                              setBookingFieldErrors((prev) => ({
+                                ...prev,
+                                customerPhone: undefined,
+                              }));
+                            }
+                          }}
+                          placeholder="+994 50 123 45 67"
+                          className="w-full h-11 px-3 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)] focus:outline-none tabular-nums"
+                        />
+                        <label
+                          htmlFor="booking-customer-phone"
+                          className="sb-floating-label"
+                        >
+                          Əlaqə nömrəsi *
+                        </label>
+                        </div>
+                        {bookingFieldErrors.customerPhone && (
+                          <p id="booking-customer-phone-error"
+                            role="alert"
+                            className="text-xs font-medium text-[color:var(--sb-error)] mt-1"
+                          >
+                            {bookingFieldErrors.customerPhone}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="booking-note"
+                          className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1"
+                        >
+                          Salona qeyd (istəyə bağlı)
+                        </label>
+                        <textarea
+                          id="booking-note"
+                          aria-invalid={Boolean(bookingFieldErrors.note)}
+                          aria-describedby={bookingFieldErrors.note ? "booking-note-error" : undefined}
+                          rows={2}
+                          maxLength={300}
+                          value={bookingNote}
+                          onChange={(e) => {
+                            setBookingNote(e.target.value);
+                            if (bookingFieldErrors.note) {
+                              setBookingFieldErrors((prev) => ({
+                                ...prev,
+                                note: undefined,
+                              }));
+                            }
+                          }}
+                          placeholder="Əlavə istəyiniz varsa qeyd edin..."
+                          className="w-full p-2.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)] focus:outline-none"
+                        />
+                        {bookingFieldErrors.note && (
+                          <p id="booking-note-error"
+                            role="alert"
+                            className="text-xs font-medium text-[color:var(--sb-error)] mt-1"
+                          >
+                            {bookingFieldErrors.note}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {bookingSubmitError && (
+                    <div
+                      role="alert"
+                      className="bg-[var(--sb-black)]/8 border border-[color:var(--sb-border)] rounded-[18px] p-3 flex items-start gap-2 text-xs font-medium text-[#B3392D]"
+                    >
+                      <AlertCircle
+                        className="w-4 h-4 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>{bookingSubmitError}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={
+                      !isApprovedReal ||
+                      !user ||
+                      isBookingSubmitting ||
+                      selectedServices.length === 0 ||
+                      !selectedSlot
+                    }
+                    aria-busy={isBookingSubmitting}
+                    className="sb-button-primary w-full min-h-12 py-3.5 px-5 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isBookingSubmitting && <span aria-hidden="true" className="sb-spinner"/>}
+                    {isBookingSubmitting
+                      ? 'Randevu təsdiqlənir...'
+                      : 'Randevunu təsdiqlə'}
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

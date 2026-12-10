@@ -1,3 +1,5 @@
+import {OwnerWelcomePage} from './components/OwnerWelcomePage';
+import {FavoriteSalonsPage} from './components/FavoriteSalonsPage';
 import {Button} from './components/ui/Button.jsx';
 import { i18n } from './i18n/core';
 import { useSiteLanguage } from "./i18n/react";
@@ -44,7 +46,7 @@ const DEFAULT_FILTERS: SalonFilterState = {
 function SalonBookShell() {
   useSiteLanguage();
   const {
-    user,authReady,customerProfile,profileLoading,profileError,isAdmin,adminCheckLoading,
+    user,authReady,customerProfile,profileLoading,profileError,isAdmin,adminCheckLoading,ownerSalons,
     approvedSalons,
     approvedSalonsLoading,
     approvedSalonsError,
@@ -108,7 +110,11 @@ function SalonBookShell() {
     if(user&&customerProfile?.uid===user.uid&&!profileLoading&&!profileError&&!adminCheckLoading){routedAccount.current=user.uid;handleNavigate({name:isAdmin?'admin':customerProfile.role==='salon_owner'?'ownerDashboard':'directory'});}
     else{routedAccount.current=null;handleNavigate({name:'home'});}
   },[user,customerProfile,profileLoading,profileError,adminCheckLoading,isAdmin,handleNavigate]);
-  const customerWorkspace=Boolean(user&&customerProfile?.uid===user.uid&&customerProfile.role==='customer'&&!isAdmin&&['directory','profile','customerProfile','account','about'].includes(currentView.name));
+  const showOwner=Boolean(user&&authReady&&(
+    (!profileLoading&&!profileError&&customerProfile?.uid===user.uid&&customerProfile?.role==='salon_owner')||
+    ownerSalons.some(salon=>salon.ownerUid===user.uid&&!salon.isDemo)
+  ));
+  const customerWorkspace=Boolean(user&&customerProfile?.uid===user.uid&&customerProfile.role==='customer'&&!isAdmin&&['directory','profile','favorites','customerProfile','account','about'].includes(currentView.name));
 
   const handleOpenSalon = useCallback((slug: string) => {
     handleNavigate({ name: 'profile', salonSlug: slug });
@@ -129,7 +135,7 @@ function SalonBookShell() {
     <div data-design="forest" data-layout="sketch" data-view={currentView.name} data-customer-navigation={customerWorkspace} className="sb-app-shell min-h-screen flex flex-col">
       <SmoothScroll />
       <MotionEnhancer />
-      <Navbar currentView={currentView} onNavigate={handleNavigate} />
+      <Navbar showOwner={showOwner} currentView={currentView} onNavigate={handleNavigate} />
 
       <main className="flex-1 sb-page-transition" key={appViewToHash(currentView)}>
         <PageLoadBoundary key={appViewToHash(currentView)}>
@@ -140,7 +146,7 @@ function SalonBookShell() {
         <RouteTransition key={appViewToHash(currentView)} />
         {currentView.name === 'uiKit' && <UiKitPage/>}
         {currentView.name === 'home' && (
-          <HomePage
+          <HomePage showOwner={showOwner}
             approvedSalonsLoading={approvedSalonsLoading}
             approvedSalonsError={approvedSalonsError}
             approvedSalons={publicSalons}
@@ -197,8 +203,10 @@ function SalonBookShell() {
 
         {currentView.name === 'profile' && activeSalon && (
           <SalonProfilePage
-            key={activeSalon.id}
+            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso])}
             salon={activeSalon}
+            repeat={currentView.repeat}
+            initialDateIso={currentView.initialDateIso}
             approvedSalons={publicSalons}
             onSelectSalon={handleOpenSalon}
             onBackToDirectory={() => handleNavigate({ name: 'directory' })}
@@ -206,9 +214,14 @@ function SalonBookShell() {
           />
         )}
 
+        {currentView.name==='favorites'&&<FavoriteSalonsPage salons={publicSalons} loading={approvedSalonsLoading} error={approvedSalonsError}
+          onOpenSalon={handleOpenSalon} onBrowse={()=>handleNavigate({name:'directory'})}/>}
+
         {currentView.name === 'registerSalon' && (
           <SalonRegistrationPage onNavigate={handleNavigate} />
         )}
+
+        {currentView.name==='ownerWelcome'&&<OwnerWelcomePage submission={currentView.submission} onNavigate={handleNavigate}/>}
 
         {currentView.name === 'ownerDashboard' && <OwnerDashboardPage onNavigate={handleNavigate}/>}
 
@@ -233,15 +246,15 @@ function SalonBookShell() {
         )}
 
         {currentView.name === 'about' && (
-          <AboutPage onNavigate={handleNavigate} />
+          <AboutPage showOwner={showOwner} onNavigate={handleNavigate} />
         )}
         </Suspense>
         </PageLoadBoundary>
       </main>
 
-      <Footer onNavigate={handleNavigate} />
+      <Footer showOwner={showOwner} onNavigate={handleNavigate} />
       {customerWorkspace&&<CustomerNavigation currentView={currentView} onNavigate={handleNavigate}/>}
-      <ChatWidgetLauncher currentView={currentView} onNavigate={handleNavigate} scope={user?.uid ?? 'guest'} />
+      <ChatWidgetLauncher showOwner={showOwner} currentView={currentView} onNavigate={handleNavigate} scope={user?.uid ?? 'guest'} />
     </div>
   );
 }

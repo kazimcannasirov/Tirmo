@@ -15,9 +15,9 @@ import {playChatDing,unlockChatAudio} from '../utils/chatSound';
 import {useMotionPreference} from '../hooks/useMotionPreference';
 import {SalonBookLogo} from './SalonBookLogo';
 
-interface Props {scope:string;onNavigate:(view:AppView)=>void}
+interface Props {showOwner?:boolean;scope:string;showGreeting?:boolean;onNavigate:(view:AppView)=>void}
 const ease=MOTION_EASE;
-export default function ChatWidget({scope,onNavigate}:Props){
+export default function ChatWidget({scope,onNavigate,showGreeting=true,showOwner=false}:Props){
   useSiteLanguage();
  const reduced=useMotionPreference();
  const [open,setOpen]=useState(false),[greeting,setGreeting]=useState(false),[muted,setMuted]=useState(readChatMuted);
@@ -30,7 +30,7 @@ export default function ChatWidget({scope,onNavigate}:Props){
  const contacts=chatContactLinks();
  useEffect(()=>{mutedRef.current=muted;try{localStorage.setItem(STORAGE_KEYS.chatMuted,String(muted));}catch{}},[muted]);
  useEffect(()=>{try{sessionStorage.setItem(STORAGE_KEYS.chatHistory(scope),JSON.stringify(messages.slice(-40)));}catch{}},[messages,scope]);
- useEffect(()=>{if(!firstChatGreeting())return;setGreeting(true);if(!mutedRef.current)playChatDing('greeting');const timer=setTimeout(()=>setGreeting(false),8000);return()=>clearTimeout(timer);},[]);
+ useEffect(()=>{if(!showGreeting){setGreeting(false);return;}if(!firstChatGreeting())return;setGreeting(true);if(!mutedRef.current)playChatDing('greeting');const timer=setTimeout(()=>setGreeting(false),8000);return()=>clearTimeout(timer);},[showGreeting]);
  useEffect(()=>()=>{const active=request.current;request.current=null;active?.abort();},[]);
  useEffect(()=>{
   let frame=0;const update=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{const visual=window.visualViewport,height=visual?.height??window.innerHeight,offset=Math.max(0,window.innerHeight-height-(visual?.offsetTop??0));setViewport(old=>old.height===height&&old.offset===offset?old:{height,offset});});};
@@ -70,7 +70,7 @@ export default function ChatWidget({scope,onNavigate}:Props){
  const appearance={initial:reduced?false as const:{opacity:0,scale:.95,y:MOTION_OFFSET},animate:{opacity:1,scale:1,y:0},exit:reduced?{opacity:1}:{opacity:0,scale:.95,y:MOTION_OFFSET},transition:{duration:reduced?0:MOTION_SMALL,ease}};
  return <div className="sb-chat-root" style={{'--sb-chat-height':viewport.height+'px','--sb-chat-offset':viewport.offset+'px'} as CSSProperties}>
   <AnimatePresence>
-   {greeting&&!open&&<Button data-sb-motion-owner="css-chat" key="greeting" type="button" className="sb-chat-greeting" aria-label={tx("chat.m8ae76f6cfd")} onClick={expand}>{tx("chat.mc173e1f8e5")}</Button>}
+   {showGreeting&&greeting&&!open&&<Button data-sb-motion-owner="css-chat" key="greeting" type="button" className="sb-chat-greeting" aria-label={tx("chat.m8ae76f6cfd")} onClick={expand}>{tx("chat.mc173e1f8e5")}</Button>}
   </AnimatePresence>
   <Button data-sb-motion-owner="css-chat" ref={launcher} type="button" className="sb-chat-launcher" hidden={open} aria-label={tx("chat.m870ff96d9a")} aria-haspopup="dialog" aria-expanded={open} onClick={expand}>
    <MessageCircle size={24} aria-hidden="true"/>{unread>0&&<span className="sb-chat-badge" aria-label={tx("chat.m590807ae41", {v0: unread})}>{unread>9?'9+':unread}</span>}
@@ -90,12 +90,12 @@ export default function ChatWidget({scope,onNavigate}:Props){
     <div ref={scroll} className="sb-chat-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label={tx("chat.ma899574ebd")}>
      {messages.map(message=><div data-sb-motion-owner="css-chat" key={message.id} className={'sb-chat-message '+(message.role==='user'?'is-user':'is-bot')}>
       <p>{message.role==='assistant'?displayBrandText(messages[0]?.id===message.id?systemText(message.content):message.content):message.content}</p>
-      {message.actions&&message.actions.length>0&&<div className="sb-chat-actions">{message.actions.map(action=><Button key={action} type="button" aria-label={systemText(CHAT_ACTIONS[action].label)} onClick={()=>onNavigate(CHAT_ACTIONS[action].view)}>{systemText(CHAT_ACTIONS[action].label)}<ArrowRight size={14} aria-hidden="true"/></Button>)}</div>}
+      {message.actions&&message.actions.length>0&&<div className="sb-chat-actions">{message.actions.filter(action=>showOwner||(action!=='register'&&action!=='mySalons')).map(action=><Button key={action} type="button" aria-label={systemText(CHAT_ACTIONS[action].label)} onClick={()=>onNavigate(CHAT_ACTIONS[action].view)}>{systemText(CHAT_ACTIONS[action].label)}<ArrowRight size={14} aria-hidden="true"/></Button>)}</div>}
       {message.contact&&<Button variant="secondary" type="button" className="sb-chat-contact" aria-label={tx("chat.m4ab289250f")} onClick={()=>setShowContact(true)}><Headphones size={15} aria-hidden="true"/>{tx("chat.m39d8d14117")}</Button>}
       {message.error&&<Button variant="secondary" type="button" className="sb-chat-retry" aria-label={tx("chat.m0ef14dde9a")} disabled={pending} onClick={()=>{const question=messages.find(turn=>turn.id===message.retryFor&&turn.role==='user');if(question)void send(question.content,message.id);}}>{tx("chat.m07f8878030")}</Button>}
      </div>)}
      {pending&&<div className="sb-chat-typing" role="status"><span>{tx("chat.m29efb178d4")}</span><span aria-hidden="true"><i/><i/><i/></span></div>}
-     {messages.length===1&&!pending&&<div className="sb-chat-chips" aria-label={tx("chat.ma57008c295")}>{CHAT_CHIPS.map(chip=><Button surface type="button" key={chip} aria-label={systemText(chip)} onClick={()=>void send(systemText(chip))}>{systemText(chip)}</Button>)}</div>}
+     {messages.length===1&&!pending&&<div className="sb-chat-chips" aria-label={tx("chat.ma57008c295")}>{(showOwner?CHAT_CHIPS:CHAT_CHIPS.slice(0,3)).map(chip=><Button surface type="button" key={chip} aria-label={systemText(chip)} onClick={()=>void send(systemText(chip))}>{systemText(chip)}</Button>)}</div>}
      {showContact&&<div className="sb-chat-contact-panel" role="region" aria-label={tx("chat.m9c5ba8c3ed")}><div><strong>{tx("chat.m39d8d14117")}</strong><Button type="button" aria-label={tx("chat.m1f557d01c8")} onClick={()=>setShowContact(false)}><X size={16} aria-hidden="true"/></Button></div>
       {contacts.length?contacts.map(link=><a key={link.href} href={link.href} aria-label={systemText(link.label)} {...(link.href.startsWith('https:')?{target:'_blank',rel:'noopener noreferrer'}:{})}>{systemText(link.label)}</a>):<><p>{tx("chat.me9325ab57d")}</p><Button type="button" aria-label={tx("chat.mdd6ed9e017")} onClick={()=>onNavigate({name:'directory'})}>{tx("chat.mfd9e936e1b")}</Button></>}
      </div>}

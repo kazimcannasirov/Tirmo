@@ -1,0 +1,58 @@
+[
+  {
+    "family": "Cormorant Garamond",
+    "style": "normal",
+    "weight": "400",
+    "file": "cormorant-normal-400.woff2",
+    "bytes": 47284,
+    "azGlyphs": true
+  },
+  {
+    "family": "Cormorant Garamond",
+    "style": "italic",
+    "weight": "400",
+    "file": "cormorant-italic-400.woff2",
+    "bytes": 48812,
+    "azGlyphs": true
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "400",
+    "file": "inter-normal-400.woff2",
+    "bytes": 55784,
+    "azGlyphs": true
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "500",
+    "file": "inter-normal-500.woff2",
+    "bytes": 58128,
+    "azGlyphs": true
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "600",
+    "file": "inter-normal-600.woff2",
+    "bytes": 58248,
+    "azGlyphs": true
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "700",
+    "file": "inter-normal-700.woff2",
+    "bytes": 58388,
+    "azGlyphs": true
+  },
+  {
+    "family": "Inter",
+    "style": "italic",
+    "weight": "400",
+    "file": "inter-italic-400.woff2",
+    "bytes": 60132,
+    "azGlyphs": true
+  }
+]

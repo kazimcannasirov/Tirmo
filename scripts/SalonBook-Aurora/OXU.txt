@@ -1,0 +1,10 @@
+SalonBook — Aurora görünüşü
+1. İşləyən server terminalında Ctrl+C basın.
+2. ZIP-i çıxarın, QURASDIR.cmd açın. Lazım olsa qovluq seçimindən package.json olan SalonBook layihəsini seçin.
+3. Layihə terminalında npm run check, sonra npm run dev işlədin.
+4. Brauzeri Ctrl+F5 ilə yeniləyin.
+
+Yeni npm asılılığı yoxdur. Şrift faylları paketə daxildir, Google Fonts sorğusu lazım deyil.
+.env.local, backend, məlumat modeli və Firestore Rules dəyişmir. Rules yayımı lazım deyil.
+Düymələr, keçidlər, form sahələri və filtrlər saxlanır. Əvvəlki qısa mətnlər qalır.
+Əvvəlki fayllar salonbook-aurora-backups daxilində saxlanır. Fərqli yerli kod varsa quraşdırıcı heç nəyi əvəz etmir; xəbərdarlığı göndərin.

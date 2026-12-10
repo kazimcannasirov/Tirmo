@@ -1,0 +1,95 @@
+import { Reveal } from './Reveal';
+import { CountUp } from './CountUp';
+import { useCallback, useState } from 'react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { IMAGE_SIZES, SALON_IMAGES } from '../data/salonImages';
+import type { AppView, Salon, SalonCategory } from '../types/salon';
+import { HeroSection } from './HeroSection';
+import { ImageWithFallback } from './ImageWithFallback';
+import { SalonCard } from './SalonCard';
+import { computeCatalogStats } from '../utils/catalogStats';
+
+interface HomePageProps {
+  approvedSalons: Salon[]; approvedSalonsLoading: boolean; approvedSalonsError: string|null; locationOptions: string[];
+  onNavigate: (view: AppView) => void; onOpenSalon: (slug: string) => void;
+}
+const categories: {category:SalonCategory;title:string;image:string}[] = [
+  {category:'barber',title:'Kişi bərbərxanası',image:SALON_IMAGES.barberLounge},
+  {category:'womens-hair',title:'Qadın saç salonu',image:SALON_IMAGES.beautyStudio},
+  {category:'nails',title:'Manikür və pedikür',image:SALON_IMAGES.nailAtelier},
+  {category:'spa',title:'Spa və masaj',image:SALON_IMAGES.spaSanctuary},
+];
+export function HomePage({approvedSalons,approvedSalonsLoading,approvedSalonsError,locationOptions,onNavigate,onOpenSalon}:HomePageProps) {
+  const [activeCategory,setActiveCategory]=useState(0);
+  const stats=computeCatalogStats(approvedSalons);
+  const handleQuickSearch = useCallback(({query,category,location}:{query:string;category:SalonCategory|'all';location:string}) => {
+    onNavigate({name:'directory',initialQuery:query,initialCategory:category,initialLocation:location});
+  }, [onNavigate]);
+  return <div>
+    <HeroSection locationOptions={locationOptions} onQuickSearch={handleQuickSearch}/>
+    {!approvedSalonsLoading && !approvedSalonsError && <section className="sb-container sb-stats-wrap" aria-label="Kataloq statistikası">
+      <dl className="sb-statistics">
+        {[
+          ['Təsdiqlənmiş salon', stats.salons], ['Şəhər', stats.cities],
+          ['Aktiv xidmət', stats.services], ['Aktiv usta', stats.staff],
+        ].map(([label,value]) => <div key={label} className="sb-statistic"><dt>{label}</dt><dd><CountUp value={Number(value)}/></dd></div>)}
+      </dl>
+    </section>}
+
+
+    <section id="salonbook-how-it-works" className="sb-container py-[72px] sm:py-[96px] lg:py-[120px] scroll-mt-24">
+      <div className="grid md:grid-cols-3 gap-7 md:gap-10">
+        {[
+          ['01','Öz məkanınızı tapın','Şəhər və xidmətə görə salonları kəşf edin.'],
+          ['02','Seçiminizi edin','Xidmətin qiymətini, müddətini və ustanı seçin.'],
+          ['03','Vaxtınızı ayırın','Uyğun boş saatı seçib randevu sorğunuzu göndərin.'],
+        ].map(([number,title,description])=><div key={number} className="pt-5">
+          <Reveal as="h2" className="sb-display text-3xl sm:text-4xl mt-3 text-[color:var(--sb-ink)]">{title}</Reveal><p className="text-sm leading-relaxed text-[color:var(--sb-muted)] mt-3 max-w-xs">{description}</p>
+        </div>)}
+      </div>
+    </section>
+
+    {approvedSalons.length===0 && <section className="sb-container pb-[72px] space-y-[18px]">
+      {approvedSalonsError ? <p role="alert" className="text-sm text-[#B3392D]">{approvedSalonsError}</p> : approvedSalonsLoading ? <p role="status" className="text-sm text-[color:var(--sb-muted)]">Təsdiqlənmiş salonlar yüklənir...</p> : <><Reveal as="h2" className="sb-display text-3xl">Hələ təsdiqlənmiş salon yoxdur</Reveal><p className="text-sm text-[color:var(--sb-muted)]">Salonlar admin yoxlamasından sonra burada görünəcək.</p></>}
+    </section>}
+
+    {approvedSalons.length>0 && <section className="sb-container pb-[96px] sm:pb-[144px]">
+      <div className="flex flex-wrap items-end justify-between gap-5 mb-9 pb-6">
+        <div><p className="sb-eyebrow mb-3">Seçilmiş salonlar</p><Reveal as="h2" className="sb-display text-4xl sm:text-5xl lg:text-6xl text-[color:var(--sb-ink)]">Növbəti görüşünüz <em>burada.</em></Reveal></div>
+        <button type="button" onClick={()=>onNavigate({name:'directory'})} className="sb-link-arrow">Bütün salonlar (<CountUp value={approvedSalons.length}/>) <ArrowUpRight className="w-4 h-4" aria-hidden="true"/></button>
+      </div>
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">{approvedSalons.slice(0,3).map((salon,index)=><SalonCard index={index} key={salon.id} salon={salon} onOpenSalon={onOpenSalon}/>)}</div>
+    </section>}
+
+    <section className="bg-[var(--sb-soft)]/60 py-[84px] sm:py-[120px] lg:py-[144px]">
+      <div className="sb-container grid lg:grid-cols-2 gap-10 lg:gap-20 items-center">
+        <div>
+          
+          <p className="sb-eyebrow mb-4">Xidmət istiqamətləri</p><Reveal as="h2" className="sb-display text-5xl sm:text-6xl lg:text-7xl leading-[0.98] text-[color:var(--sb-ink)]">Hər ehtiyaca <em>bir ünvan.</em></Reveal>
+          <div className="mt-9 sm:mt-12 ">
+            {categories.map((item,index)=><button key={item.category} type="button" onMouseEnter={()=>setActiveCategory(index)} onFocus={()=>setActiveCategory(index)} onClick={()=>onNavigate({name:'directory',initialCategory:item.category})} className="sb-category-row group w-full flex gap-4 items-center justify-between text-left border-b border-[color:var(--sb-border)] py-5 sm:py-6">
+              <span className="flex-1"><span className="sb-display text-3xl sm:text-[2.5rem] text-[color:var(--sb-ink)] ">{item.title}</span></span>
+              <span className="w-10 h-10 rounded-full border border-[color:var(--sb-border)] flex items-center justify-center transition-colors"><ArrowUpRight className="w-4 h-4" aria-hidden="true"/></span>
+            </button>)}
+          </div>
+        </div>
+        <figure className="hidden lg:block">
+          <div className="aspect-[4/5] overflow-hidden rounded-t-[180px] bg-[var(--sb-soft)]">
+            <ImageWithFallback loading="lazy" sizes={IMAGE_SIZES.categoryShowcase} src={categories[activeCategory].image} alt={categories[activeCategory].title+' üçün interyer nümunəsi'} className="w-full h-full object-cover"/>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+
+    <section className="sb-container pb-[96px] sm:pb-[144px]">
+      <div className="bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] px-6 sm:px-10 lg:px-16 py-12 sm:py-16 grid lg:grid-cols-[1fr_auto] gap-8 items-end rounded-[24px]">
+        <div><p className="sb-eyebrow !text-[color:var(--sb-on-dark)] mb-5">Salon sahibləri üçün</p><Reveal as="h2" className="sb-display text-4xl sm:text-5xl lg:text-6xl max-w-2xl leading-[1.02]">Siz sənətinizə, <br/><em>biz randevulara.</em></Reveal><p className="text-sm leading-relaxed text-[color:var(--sb-on-dark)] mt-6 max-w-lg">Salonunuzu və randevularınızı bir yerdə idarə edin.</p></div>
+        <div className="flex flex-col items-start gap-5">
+          <button type="button" onClick={()=>onNavigate({name:'registerSalon'})} className="inline-flex items-center justify-between gap-8 border border-[color:var(--sb-border)] text-[color:var(--sb-on-dark)] px-6 py-4 text-sm font-semibold transition-colors">Salonunu əlavə et <ArrowUpRight className="w-4 h-4" aria-hidden="true"/></button>
+          <button type="button" onClick={()=>onNavigate({name:'mySalons'})} className="inline-flex items-center gap-3 text-sm text-[color:var(--sb-on-dark)] ">Sahib panelinə keç <ArrowRight className="w-4 h-4" aria-hidden="true"/></button>
+        </div>
+      </div>
+    </section>
+  </div>;
+}

@@ -1,3 +1,7 @@
+import {SalonFavoriteButton} from './SalonFavoriteButton';
+import {SalonPhotoCarousel,SalonPhotoGallery} from './SalonPhotoGallery';
+import {BookingWaitlist} from './BookingWaitlist';
+import {BookingResultCard} from './BookingResultCard';
 import {RescheduleBookingControl} from './RescheduleBookingControl';
 import {Button} from './ui/Button.jsx';
 import {displayLegacyProfileName} from '../config/brand';
@@ -23,7 +27,6 @@ import {
   Calendar,
   CalendarClock,
   Check,
-  CheckCircle2,
   Clock,
   Coffee,
   LogIn,
@@ -59,7 +62,6 @@ import {
   type AvailableTimeSlot,
 } from '../utils/availability';
 import {
-  BOOKING_STATUS_META,
   BookingConflictError,
   validateBookingSubmissionInput,
   type BookingInputValidationResult,
@@ -78,10 +80,11 @@ import {
 } from '../utils/salonScheduling';
 import { IMAGE_SIZES } from '../data/salonImages';
 import { AvailabilityCalendarPicker } from './AvailabilityCalendarPicker';
-import { ImageWithFallback } from './ImageWithFallback';
 
 interface SalonProfilePageProps {
   salon: Salon;
+  repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'>;
+  initialDateIso?: string;
   approvedSalons: Salon[];
   onSelectSalon: (slug: string) => void;
   onBackToDirectory: () => void;
@@ -90,6 +93,8 @@ interface SalonProfilePageProps {
 
 export function SalonProfilePage({
   salon,
+  repeat,
+  initialDateIso,
   approvedSalons,
   onSelectSalon,
   onBackToDirectory,
@@ -113,10 +118,11 @@ export function SalonProfilePage({
     [i18n.language, salon.services]
   );
 
-  const {photos: salonPhotos} = useSalonPhotos(salon.id,true,!salon.isDemo);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const {photos: salonPhotos,ready:photosReady} = useSalonPhotos(salon.id,true,!salon.isDemo);
+  const [galleryIndex, setGalleryIndex] = useState<number|null>(null);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
-    activeServices[0] ? [activeServices[0].id] : []
+    repeat ? activeServices.filter(service=>repeat.serviceIds.includes(service.id)).map(service=>service.id)
+      : activeServices[0] ? [activeServices[0].id] : []
   );
 
   const selectedServices = useMemo(
@@ -129,7 +135,7 @@ export function SalonProfilePage({
   );
 
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
-    () => qualifiedStaff[0]?.id ?? null
+    () => repeat ? qualifiedStaff.find(member=>member.id===repeat.staffId)?.id??null : qualifiedStaff[0]?.id??null
   );
 
   // Keep selectedStaffId valid if service selection changes qualified staff list
@@ -152,7 +158,7 @@ export function SalonProfilePage({
   }, []);
 
   const [selectedDateIso, setSelectedDateIso] = useState<string>(
-    () => bakuClock.dateIso
+    () => initialDateIso&&initialDateIso>=bakuClock.dateIso?initialDateIso:bakuClock.dateIso
   );
   const [selectedSlot, setSelectedSlot] = useState<AvailableTimeSlot | null>(
     null
@@ -324,8 +330,8 @@ export function SalonProfilePage({
   const defaultGallery =
     salon.galleryImages.length > 0 ? salon.galleryImages : salon.coverImage ? [salon.coverImage] : [];
   const customGallery = ['cover','gallery-1','gallery-2','gallery-3','gallery-4'].map(key=>salonPhotos[key]).filter(Boolean);
-  const gallery = customGallery.length ? customGallery : defaultGallery;
-  const activeImage = gallery[activeImageIndex] ?? gallery[0] ?? salon.coverImage;
+  const gallery = [...new Set(customGallery.length ? customGallery : salon.isDemo ? defaultGallery : [])];
+  const activeImage = gallery[0];
 
   const groupedServices = groupServicesByCategory(activeServices);
   const totals = calculateSelectionTotals(selectedServices);
@@ -502,12 +508,16 @@ export function SalonProfilePage({
 
   const selectedDateFormatted = formatIsoDateAz(selectedDateIso);
 
-  if(confirmedBooking)return <div className="sk-page sk-confirmed"><div className="sk-confirmed-card"><div className="sk-confirmed-check"><CheckCircle2 size={36}/></div><h1>{tx('sketch.bookingCreated')}</h1><p>{tx('salon.m14c5f7a396')}</p><dl><div><dt>{tx('sketch.status')}</dt><dd className={'sk-status '+confirmedBooking.status}>{systemText(BOOKING_STATUS_META[confirmedBooking.status].label)}</dd></div><div><dt>{tx('sketch.date')}</dt><dd>{formatIsoDateAz(confirmedBooking.appointmentDate).longLabel}</dd></div><div><dt>{tx('sketch.time')}</dt><dd>{confirmedBooking.appointmentTime}–{confirmedBooking.endTime}</dd></div><div><dt>{tx('sketch.service')}</dt><dd>{confirmedBooking.serviceNames.join(' · ')}</dd></div><div><dt>{tx('sketch.specialist')}</dt><dd>{confirmedBooking.staffName}</dd></div><div><dt>{tx('sketch.salon')}</dt><dd>{salon.name}</dd></div><div><dt>{tx('sketch.price')}</dt><dd>{formatPriceAzn(confirmedBooking.totalPriceAzn)}</dd></div></dl><Button variant="primary" fullWidth onClick={()=>onNavigate?.({name:'customerProfile',tab:'bookings'})}>{tx('salon.m420c5a78c8')}</Button><RescheduleBookingControl booking={confirmedBooking}/><Button variant="ghost" onClick={()=>setConfirmedBooking(null)}>{tx('salon.m0d17dc0308')}</Button></div></div>;
-  return <div className="sk-page sk-salon-page"><Button variant="ghost" iconLeft={ArrowLeft} onClick={onBackToDirectory}>{tx('nav.m89034ad216')}</Button>
-  <header className={`sk-salon-header${activeImage ? "" : " sk-salon-header-text-only"}`}>{activeImage && <div className="sk-salon-main-photo"><ImageWithFallback src={activeImage} alt={salon.name} fallbackTitle={salon.name} width={960} height={540} loading="eager" className="sk-cover-image"/></div>}<div className="sk-salon-introduction"><div><h1>{salon.name}</h1><span className={'sk-status '+(isApprovedReal?'confirmed':'pending')}>{tx(isApprovedReal?'salon.mb6a53e5068':salon.isDemo?'salon.mf9e3acee59':'salon.m3a8fe77896')}</span></div><p><MapPin size={16}/>{salon.district} · {salon.address}</p><p><Star size={16}/>{salon.reviewCount+liveReviews.length>0?formatNumber(salon.rating,{maximumFractionDigits:1}):tx('salon.m5f2b1c3edd')} · {salon.categories.map(salonCategoryLabel).join(' · ')}</p><p><Clock size={16}/>{salon.todayHours}</p><a href={'tel:'+salon.phone.replace(/[^+\d]/g,'')}><Phone size={16}/>{salon.phone}</a><div className="sk-salon-thumbnails">{gallery.slice(0,4).map((src,index)=><button type="button" key={src+index} aria-pressed={activeImageIndex===index} aria-label={tx('salon.mf9ea194cd0',{v0:index+1})} onClick={()=>setActiveImageIndex(index)}><ImageWithFallback src={src} alt={salon.name} width={120} height={80} className="sk-cover-image"/></button>)}</div></div></header>
+  if(confirmedBooking)return <BookingResultCard key={confirmedBooking.id} initialBooking={confirmedBooking}
+    salon={salon} customerUid={user?.uid} onBookings={onNavigate?()=>onNavigate({name:'customerProfile',tab:'bookings'}):undefined}
+    onReturn={()=>setConfirmedBooking(null)}/>;
+  return <div className="sk-page sk-salon-page" data-mobile-booking={selectedSlot&&selectedServices.length>0?'true':undefined}><Button variant="ghost" iconLeft={ArrowLeft} onClick={onBackToDirectory}>{tx('nav.m89034ad216')}</Button>
+  <header className={`sk-salon-header${activeImage ? "" : " sk-salon-header-text-only"}`}>{activeImage&&<SalonPhotoCarousel key={JSON.stringify(gallery)} images={gallery} salonName={salon.name} onOpen={setGalleryIndex}/>}<div className="sk-salon-introduction"><div><h1>{salon.name}</h1>{isApprovedReal&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<span className={'sk-status '+(isApprovedReal?'confirmed':'pending')}>{tx(isApprovedReal?'salon.mb6a53e5068':salon.isDemo?'salon.mf9e3acee59':'salon.m3a8fe77896')}</span></div><p><MapPin size={16}/>{salon.district} · {salon.address}</p><p><Star size={16}/>{salon.reviewCount+liveReviews.length>0?formatNumber(salon.rating,{maximumFractionDigits:1}):tx('salon.m5f2b1c3edd')} · {salon.categories.map(salonCategoryLabel).join(' · ')}</p><p><Clock size={16}/>{salon.todayHours}</p><a href={'tel:'+salon.phone.replace(/[^+\d]/g,'')}><Phone size={16}/>{salon.phone}</a>{!activeImage&&photosReady&&<p>{tx('salonPhotoMissing')}</p>}</div></header>
+  {galleryIndex!==null&&gallery.length>0&&<SalonPhotoGallery images={gallery} salonName={salon.name} initialIndex={Math.min(galleryIndex,gallery.length-1)} onClose={()=>setGalleryIndex(null)}/>}
+  {repeat&&<p className="sk-white-panel">{tx('bookingExtras.repeatHint')}</p>}
   <nav className="sk-booking-steps" aria-label={tx('design.bookingSteps')}>{[['services-heading','sketch.service'],['staff-heading','sketch.specialist'],['availability-heading','sketch.time'],['randevu-formasi','design.confirmStep']].map(([id,key],index)=><button type="button" key={id} onClick={()=>{const target=document.getElementById(id);scrollElementTo(target,!window.matchMedia('(prefers-reduced-motion: reduce)').matches);target?.focus({preventScroll:true});}}><span aria-hidden="true">{index+1}</span>{tx(key)}</button>)}</nav>
   <div className="sk-booking-columns tirmo-booking-layout"><div className="tirmo-booking-main"><div className="sk-service-staff"><section className="sk-white-panel" aria-labelledby="services-heading"><h2 id="services-heading" tabIndex={-1}>{tx('sketch.selectServices')}</h2>{activeServices.length?activeServices.map(service=><label className="sk-service-choice" key={service.id} data-selected={selectedServiceIds.includes(service.id)}><input type="checkbox" checked={selectedServiceIds.includes(service.id)} onChange={()=>handleToggleService(service.id)}/><span title={serviceDisplayText(service.description)}>{service.name}</span><small>{formatDurationAz(service.durationMinutes)}</small><strong>{formatPriceAzn(service.priceAzn)}</strong></label>):<p>{tx('salon.mc3ba5b2edd')}</p>}</section>
-  <section className="sk-white-panel" aria-labelledby="staff-heading"><h2 id="staff-heading" tabIndex={-1}>{tx('sketch.selectSpecialist')}</h2><Button surface className="sk-specialist-choice" aria-pressed={selectedStaffId===null} onClick={()=>handleSelectStaff(null)}><UserCheck size={22}/><span>{tx('salon.m7e250a0a9c')}</span><i/></Button>{qualifiedStaff.map(member=><Button surface className="sk-specialist-choice" key={member.id} aria-pressed={selectedStaffId===member.id} onClick={()=>handleSelectStaff(member.id)}>{salonPhotos['staff-'+member.id]?<img src={salonPhotos['staff-'+member.id]} alt="" width={36} height={36}/>:<span className="sk-specialist-initial">{member.fullName.charAt(0)}</span>}<span>{member.fullName}<small><Star size={12}/>{member.rating>0?formatNumber(member.rating,{maximumFractionDigits:1}):'—'} · {member.role}</small></span><i/></Button>)}{selectedStaff?.weeklySchedule&&<details className="sk-working-schedule"><summary>{tx('ownerPanel.hours')}</summary>{selectedStaff.weeklySchedule.map(day=><p key={day.dayKey}><span>{systemText(day.dayLabel)}</span><span>{day.isDayOff?tx('ownerPanel.closed'):day.startTime+'–'+day.endTime}</span></p>)}</details>}<Button variant="secondary" className="sk-go-to-availability" iconRight={ArrowRight} onClick={()=>{const target=document.getElementById('availability-heading');scrollElementTo(target,!window.matchMedia('(prefers-reduced-motion: reduce)').matches);target?.focus({preventScroll:true});}}>{tx('design.chooseTime')}</Button></section></div>
+  <section className="sk-white-panel" aria-labelledby="staff-heading"><h2 id="staff-heading" tabIndex={-1}>{tx('sketch.selectSpecialist')}</h2><Button surface className="sk-specialist-choice" aria-pressed={selectedStaffId===null} onClick={()=>handleSelectStaff(null)}><UserCheck size={22}/><span>{tx('salon.m7e250a0a9c')}</span><i/></Button>{qualifiedStaff.map(member=><Button surface className="sk-specialist-choice" key={member.id} aria-pressed={selectedStaffId===member.id} onClick={()=>handleSelectStaff(member.id)}>{salonPhotos['staff-'+member.id]?<img src={salonPhotos['staff-'+member.id]} alt="" width={36} height={36}/>:<span className="sk-specialist-initial">{member.fullName.charAt(0)}</span>}<span>{member.fullName}<small><Star size={12}/>{member.rating>0?formatNumber(member.rating,{maximumFractionDigits:1}):'—'} · {systemText(member.role)}</small></span><i/></Button>)}{selectedStaff?.weeklySchedule&&<details className="sk-working-schedule"><summary>{tx('ownerPanel.hours')}</summary>{selectedStaff.weeklySchedule.map(day=><p key={day.dayKey}><span>{systemText(day.dayLabel)}</span><span>{day.isDayOff?tx('ownerPanel.closed'):day.startTime+'–'+day.endTime}</span></p>)}</details>}<Button variant="secondary" className="sk-go-to-availability" iconRight={ArrowRight} onClick={()=>{const target=document.getElementById('availability-heading');scrollElementTo(target,!window.matchMedia('(prefers-reduced-motion: reduce)').matches);target?.focus({preventScroll:true});}}>{tx('design.chooseTime')}</Button></section></div>
   <div className="sk-booking-calendar-column">          <AvailabilityCalendarPicker
             isDemoSalon={Boolean(salon.isDemo)}
             isApprovedRealSalon={isApprovedReal}
@@ -530,7 +540,10 @@ export function SalonProfilePage({
             bookingScope={bookingScope}
             slotLocksActive={slotLocksActive}
             selectedStaffName={selectedStaff?.fullName ?? null}
-          /></div></div>
+          />
+          {isApprovedReal&&selectedServices.length>0&&!bookingsLoading&&!bookingsError&&
+            <BookingWaitlist key={user?.uid??'guest'} uid={user?.uid} selection={{salonId:salon.id,dateIso:selectedDateIso}} onNavigate={onNavigate}/>}
+          </div></div>
   <aside tabIndex={-1} id="randevu-formasi" className="sk-white-panel sk-booking-summary"><h2>{tx('sketch.bookingDetails')}</h2><ul className="sk-summary-services">{selectedServices.map(service=><li key={service.id}><span>{service.name}<small>{formatDurationAz(service.durationMinutes)}</small></span><Button variant="ghost" iconOnly iconLeft={Trash2} aria-label={tx('salon.m6d8caa4ce0',{v0:service.name})} onClick={()=>handleToggleService(service.id)}/></li>)}</ul>{bookingFieldErrors.services&&<p className="sk-alert" role="alert">{bookingFieldErrors.services}</p>}<dl className="sk-booking-facts"><div><dt>{tx('sketch.specialist')}</dt><dd>{selectedStaff?.fullName??tx('salon.m7e250a0a9c')}</dd></div><div><dt>{tx('sketch.date')}</dt><dd>{selectedDateFormatted.longLabel}</dd></div><div><dt>{tx('sketch.time')}</dt><dd>{selectedSlot?selectedSlot.startTime+'–'+selectedSlot.endTime:'—'}</dd></div></dl>{bookingFieldErrors.dateTime&&<p className="sk-alert" role="alert">{bookingFieldErrors.dateTime}</p>}                <form
                   onSubmit={handleConfirmBooking}
                   noValidate
@@ -722,6 +735,7 @@ export function SalonProfilePage({
                   )}
 
                   <Button variant="primary" size="lg" fullWidth loading={isBookingSubmitting}
+                    flip
                     type="submit"
                     disabled={
                       !isApprovedReal ||
@@ -738,6 +752,17 @@ export function SalonProfilePage({
                       : tx("salon.m86f9841598")}
                   </Button>
                 </form></aside></div>
+  {selectedSlot&&selectedServices.length>0&&<div className="tirmo-mobile-booking-bar">
+    <div className="tirmo-mobile-booking-facts" aria-live="polite">
+      <strong>{formatPriceAzn(totals.totalPriceAzn)}</strong>
+      <span>{formatClock(selectedSlot.startTime)}–{formatClock(selectedSlot.endTime)}</span>
+    </div>
+    <Button flip variant="primary" onClick={()=>{
+      const target=document.getElementById('randevu-formasi');
+      scrollElementTo(target,!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      target?.focus({preventScroll:true});
+    }}>{tx('ownerPlans.continue')}</Button>
+  </div>}
   <details className="sk-salon-extra"><summary>{tx('sketch.moreSalonDetails')}</summary>          {/* 4. About, Working Hours & Contact */}
           <section
             aria-labelledby="about-salon-heading"

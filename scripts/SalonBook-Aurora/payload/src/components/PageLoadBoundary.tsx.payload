@@ -1,0 +1,19 @@
+import { Reveal } from './Reveal';
+import { Component, type ReactNode } from 'react';
+
+/** Keeps navigation available if a deferred page chunk cannot be downloaded. */
+export class PageLoadBoundary extends Component<{children: ReactNode}, {failed: boolean}> {
+  state = {failed: false};
+  static getDerivedStateFromError() { return {failed: true}; }
+  render() {
+    if (this.state.failed) return (
+      <section role="alert" className="sb-container py-16 space-y-5">
+        <Reveal as="h1" className="sb-display text-4xl">Səhifə yüklənmədi</Reveal>
+        <p className="text-sm text-[color:var(--sb-muted)]">İnternet bağlantınızı yoxlayıb yenidən cəhd edin.</p>
+        <button type="button" className="sb-button-primary" onClick={() => window.location.reload()}>Yenidən yüklə</button>
+        <a href="#" className="sb-button-outline inline-flex ml-3">Ana səhifəyə qayıt</a>
+      </section>
+    );
+    return this.props.children;
+  }
+}

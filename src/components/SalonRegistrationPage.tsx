@@ -1,3 +1,6 @@
+import {auth} from '../firebase';
+import {LoginPage} from './LoginPage';
+import {EmailRegistrationForm,storedRegistrationOwner} from './EmailRegistrationForm';
 import {Button} from './ui/Button.jsx';
 import {TimeRangeFields} from './TimeRangeFields';
 import {serviceDisplayText} from '../utils/serviceDisplay';
@@ -15,7 +18,6 @@ import {
   ArrowRight,
   Building2,
   Check,
-  CheckCircle2,
   Clock,
   Lock,
   MapPin,
@@ -95,15 +97,16 @@ export function SalonRegistrationPage({
   onNavigate,
 }: SalonRegistrationPageProps) {
   useSiteLanguage();
-  const { user, authReady, authActionLoading, authError, clearAuthError, signIn } =
+  const { user, authReady, authActionLoading, authError, clearAuthError, signIn, signOut, customerProfile } =
     useFirebase();
 
+  const [accountMode,setAccountMode] = useState<'create'|'login'|null>(null);
+  const [accountBusy,setAccountBusy] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [draft, setDraft] = useState<SalonRegistrationDraft>(createInitialDraft);
   const [errors, setErrors] = useState<SalonValidationErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [createdSalon, setCreatedSalon] = useState<Salon | null>(null);
 
   const handleGoogleSignIn = async () => {
     clearAuthError();
@@ -216,7 +219,8 @@ export function SalonRegistrationPage({
     setSubmitting(true);
     try {
       const saved = await registerSalonInFirestore(draft, user.uid);
-      setCreatedSalon(saved);
+      onNavigate({name:'ownerWelcome',submission:{uid:user.uid,salonId:saved.id,salonName:saved.name,
+        displayName:user.displayName??undefined,status:saved.approvalStatus}});
     } catch {
       setSubmitError(
         tx("mySalons.mff43a39233")
@@ -242,7 +246,22 @@ export function SalonRegistrationPage({
     );
   }
 
-  if (authReady && !draft.requestedPlan) {
+  if (accountMode==='create'||(user&&storedRegistrationOwner())) {
+    return <div className="sk-page sk-auth-page is-owner-register" aria-busy={accountBusy}>
+      <EmailRegistrationForm owner initialPlan={draft.requestedPlan} onBusyChange={setAccountBusy}
+        onDone={input=>{const uid=auth.currentUser?.uid;if(uid)onNavigate({name:'ownerWelcome',submission:{
+          uid,salonId:uid,salonName:input.salonName,displayName:input.displayName,
+        }});}} onCancel={()=>{setAccountMode(null);if(user&&!customerProfile)void signOut();}}/>
+    </div>;
+  }
+  if (accountMode==='login') {
+    return <div>
+      <div className="sk-page owner-account-back"><Button variant="ghost" onClick={()=>setAccountMode(null)}>{tx('emailAccount.back')}</Button></div>
+      <LoginPage landing signInOnly onNavigate={onNavigate} onLoginSuccess={()=>setAccountMode(null)}/>
+    </div>;
+  }
+
+  if (!draft.requestedPlan) {
     return <OwnerPlanPicker onBack={()=>onNavigate({name:'home'})} onSelect={requestedPlan=>setDraft(previous=>({...previous,requestedPlan}))}/>;
   }
 
@@ -255,8 +274,8 @@ export function SalonRegistrationPage({
             <div className="space-y-2.5">
               
               <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
-                {tx("mySalons.mb2738f754f")}</Reveal>
-              <p className="sb-copy text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">{tx("mySalons.mc5bf38ffa1")}</p>
+                {tx("ownerPlans.accountTitle")}</Reveal>
+              <p className="sb-copy text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">{tx("ownerPlans.accountHint")}</p>
             </div>
 
             {authError && (
@@ -268,8 +287,13 @@ export function SalonRegistrationPage({
               </div>
             )}
 
-            <div className="space-y-3 pt-1">
-              <Button variant="primary" loading={authActionLoading}
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button variant="primary" onClick={()=>setAccountMode('create')}>{tx('ownerPlans.createAccount')}</Button>
+              <Button variant="secondary" onClick={()=>setAccountMode('login')}>{tx('ownerPlans.haveAccount')}</Button>
+            </div>
+
+            <div className="space-y-3 pt-3">
+              <Button variant="ghost" loading={authActionLoading}
                 type="button"
                 disabled={authActionLoading}
                 onClick={() => void handleGoogleSignIn()}
@@ -336,88 +360,6 @@ export function SalonRegistrationPage({
               className="text-left"
             >
               {tx("mySalons.m8ab4b395b6")}</Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Confirmation Screen after successful Firestore submission
-  if (createdSalon) {
-    return (
-      <div className="sb-quiet-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-[72px] lg:py-[96px]">
-        <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden">
-          <div className="px-8 py-7 bg-[var(--sb-soft)] border-b border-[color:var(--sb-border)] flex items-start gap-4 sb-panel-header">
-            <div className="w-11 h-11 rounded-[18px] bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-[color:var(--sb-accent)]">
-                {tx("mySalons.m7822d46245")}</p>
-              <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
-                {tx("mySalons.m9e19aa2681")}</Reveal>
-            </div>
-          </div>
-
-          <div className="p-8 space-y-6">
-            <p className="text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">{tx("mySalons.me54b48fcf2")}</p>
-
-            <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
-              <div>
-                <span className="text-[color:var(--sb-muted)] block">{tx("mySalons.m05049140fc")}</span>
-                <span className="font-bold text-[color:var(--sb-ink)]">
-                  {createdSalon.name}
-                </span>
-              </div>
-              <div>
-                <span className="text-[color:var(--sb-muted)] block">{tx("mySalons.m0505b1f48c")}</span>
-                <span className="font-bold text-[color:var(--sb-accent)]">
-                  {tx("mySalons.mc1fe3793c1")}</span>
-              </div>
-              <div>
-                <span className="text-[color:var(--sb-muted)] block">{tx("mySalons.me84acda76d")}</span>
-                <span className="font-medium text-[color:var(--sb-ink)]">
-                  {createdSalon.address}, {createdSalon.district},{' '}
-                  {systemText(createdSalon.city)}
-                </span>
-              </div>
-              <div>
-                <span className="text-[color:var(--sb-muted)] block">{tx("mySalons.m26ade01fe6")}</span>
-                <span className="font-medium text-[color:var(--sb-ink)] tabular-nums">
-                  {createdSalon.services.length} {" " + tx("mySalons.m4e9cabf3ef")}{' '}
-                  {formatPriceAzn(createdSalon.startingPriceAzn)})
-                </span>
-              </div>
-            </div>
-
-            <div data-button-group className="flex flex-wrap items-center gap-3 pt-2">
-              <Button variant="primary"
-                type="button"
-                onClick={() => onNavigate({ name: 'mySalons' })}
-                className="inline-flex items-center gap-2"
-              >
-                <span>{tx("mySalons.m04476307c1")}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Button>
-
-              <Button variant="secondary"
-                type="button"
-                onClick={() => {
-                  setCreatedSalon(null);
-                  setDraft(createInitialDraft());
-                  setStep(1);
-                }}
-                className=""
-              >
-                {tx("mySalons.mc80f078a47")}</Button>
-
-              <Button variant="secondary"
-                type="button"
-                onClick={() => onNavigate({ name: 'home' })}
-                className=""
-              >
-                {tx("mySalons.md4b90a55c0")}</Button>
-            </div>
           </div>
         </div>
       </div>

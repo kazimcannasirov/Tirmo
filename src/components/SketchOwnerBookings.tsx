@@ -20,12 +20,11 @@ export function SketchOwnerBookings({rows,updating,onStatus,showDate=false}:{row
   <td className="sk-agenda-actions" data-label={tx('sketch.actions')}><div className="sk-booking-actions">
    {booking.status==='pending'&&<Button variant="primary" disabled={updating!==null} loading={updating===booking.id} onClick={()=>void onStatus(booking,'confirmed')}>{tx('booking.m66c7d89c60')}</Button>}
    {booking.status==='confirmed'&&<Button variant="primary" disabled={updating!==null} loading={updating===booking.id} onClick={()=>void onStatus(booking,'completed')}>{tx('design.complete')}</Button>}
-   <details className="sk-row-actions" onToggle={event=>{if(event.currentTarget.open)document.querySelectorAll<HTMLDetailsElement>('.sk-row-actions[open]').forEach(item=>{if(item!==event.currentTarget)item.open=false;});}} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();event.stopPropagation();}}}><summary aria-label={tx('design.moreActions')+' · '+booking.customerName}><MoreHorizontal size={20} aria-hidden="true"/></summary><div>
+   {(booking.status==='pending'||booking.status==='confirmed')&&<details className="sk-row-actions" onToggle={event=>{if(event.currentTarget.open)document.querySelectorAll<HTMLDetailsElement>('.sk-row-actions[open]').forEach(item=>{if(item!==event.currentTarget)item.open=false;});}} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();event.stopPropagation();}}}><summary aria-label={tx('design.moreActions')+' · '+booking.customerName}><MoreHorizontal size={20} aria-hidden="true"/></summary><div>
     <RescheduleBookingControl booking={booking} disabled={updating!==null}/>
-    {(booking.status==='pending'||booking.status==='confirmed')&&<Button variant="danger-ghost" disabled={updating!==null} loading={updating===booking.id} onClick={()=>void onStatus(booking,'cancelled')}>{tx('common.m94727eacbd')}</Button>}
+    <Button variant="danger-ghost" disabled={updating!==null} loading={updating===booking.id} onClick={()=>void onStatus(booking,'cancelled')}>{tx('common.m94727eacbd')}</Button>
     {canMarkBookingNoShow(booking,Date.now())&&(noShow===booking.id?<><p>{tx('booking.m20c8c02462')}</p><Button variant="danger" disabled={updating!==null} loading={updating===booking.id} onClick={()=>{setNoShow(null);void onStatus(booking,'no_show');}}>{tx('booking.m20c8c02462')}</Button><Button variant="ghost" onClick={()=>setNoShow(null)}>{tx('emailAccount.back')}</Button></>:<Button variant="secondary" disabled={updating!==null} onClick={()=>setNoShow(booking.id)}>{systemText(BOOKING_STATUS_META.no_show.label)}</Button>)}
-    {!['pending','confirmed'].includes(booking.status)&&<p className="sk-muted">{systemText(BOOKING_STATUS_META[booking.status].label)}</p>}
-   </div></details>
+   </div></details>}
   </div></td>
  </tr>)}</tbody></table></div>;
 }

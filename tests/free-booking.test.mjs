@@ -698,3 +698,52 @@ for (const [requestedPlan, amount] of [['lite',34.99],['pro',64.99]]) {
   assert.equal((await db.doc(accessPath(salonId)).get()).data().paidPlan,requestedPlan);
  });
 }
+
+test('public catalog availability returns the earliest bookable time without booking data',async()=>{
+ const id='public-availability', pending='public-availability-pending', expired='public-availability-expired';
+ await seedSalon(id,freshSalon(id));
+ await seedSalon(pending,{...freshSalon(pending),approvalStatus:'pending'});
+ await db.doc('salons/'+expired).set(freshSalon(expired));
+ const request=async(day,salonIds)=>{
+  const response=await fetch('http://127.0.0.1:'+apiPort+'/api/catalog/availability',{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({day,salonIds}),
+  });
+  return {status:response.status,data:await response.json()};
+ };
+ assert.equal((await request('yesterday',[id])).status,400);
+ assert.equal((await request('tomorrow',Array.from({length:9},(_,i)=>'salon-'+i))).status,400);
+ const initial=await request('tomorrow',[id,pending,expired]);
+ assert.equal(initial.status,200,JSON.stringify(initial));
+ assert.deepEqual(initial.data.slots,[{salonId:id,time:'09:00',serviceName:'Saç kəsimi'}]);
+ const booked=await success(input({salonId:id,appointmentDate:initial.data.dateIso,appointmentTime:'09:00'}));
+ assert.deepEqual((await request('tomorrow',[id])).data.slots,[{salonId:id,time:'10:00',serviceName:'Saç kəsimi'}]);
+ assert.equal((await call('updateBookingStatus',{bookingId:booked.id,status:'cancelled'},users.owner)).status,200);
+ assert.equal((await request('tomorrow',[id])).data.slots[0].time,'09:00');
+});
+
+test('waitlist tracks a cancellation only for its signed-in watcher and verifies the released slot',async()=>{
+ const salonId='waitlist-release';
+ await seedSalon(salonId,freshSalon(salonId));
+ const waiting=async(action,user=users.customer)=>{
+  const response=await fetch('http://127.0.0.1:'+apiPort+'/api/booking/waitlist',{
+   method:'POST',headers:{'content-type':'application/json',...(user?{authorization:'Bearer '+user.token}:{})},
+   body:JSON.stringify({data:action==='list'?{action}:{action,salonId,dateIso:date}}),
+  });
+  return {status:response.status,...await response.json()};
+ };
+ const original=await success(input({salonId,appointmentTime:'09:00'}),users.other);
+ assert.equal((await waiting('list',null)).status,401);
+ const joined=await waiting('join');
+ assert.equal(joined.status,200,JSON.stringify(joined));
+ assert.equal(joined.result[0].time,null);
+ assert.deepEqual((await waiting('list',users.other)).result,[]);
+ assert.equal((await direct('bookingWaitlists/'+users.customer.uid,'GET',null,users.customer)).status,403);
+ assert.equal((await call('updateBookingStatus',{bookingId:original.id,status:'cancelled'},users.owner)).status,200);
+ const released=await waiting('list');
+ assert.equal(released.status,200,JSON.stringify(released));
+ assert.deepEqual(released.result,[{salonId,dateIso:date,slug:salonId,salonName:'Test salon',time:'09:00',serviceName:'Saç kəsimi'}]);
+ assert.equal((await waiting('join',users.other)).result[0].time,null);
+ await success(input({salonId,appointmentTime:'09:00'}),users.other);
+ assert.equal((await waiting('list')).result[0].time,null);
+ assert.deepEqual((await waiting('leave')).result,[]);
+});

@@ -1,6 +1,6 @@
 import {Button} from './ui/Button.jsx';
 import {useState,useEffect} from 'react';
-import {formatClock} from '../i18n/core';
+import {activeLocale,formatClock} from '../i18n/core';
 import {systemText} from "../i18n/core";
 import { useSiteLanguage } from "../i18n/react";
 import { tx } from "../i18n/core";
@@ -64,7 +64,8 @@ export function AvailabilityCalendarPicker({
     const dateIso=`${month}-${String(index+1).padStart(2,'0')}`;
     return knownDates.get(dateIso)??{dateIso,...formatIsoDateAz(dateIso),dayKey:STAFF_WEEK_DAYS[(new Date(`${dateIso}T12:00:00Z`).getUTCDay()+6)%7].dayKey,isToday:dateIso===todayIso,isTomorrow:false,isWorkingDay:false,availableCount:0};
   });
-  const monthLabel=`${formatIsoDateAz(month+'-01').monthName} ${year}`;
+  const monthName=new Intl.DateTimeFormat(activeLocale(),{month:'long',timeZone:'UTC'}).format(monthDate);
+  const monthLabel=`${monthName} ${year}`;
   const moveMonth=(direction:number)=>{const date=new Date(Date.UTC(year,monthNumber-1+direction,1));setMonth(`${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}`);};
 
   return (

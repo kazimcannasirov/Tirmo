@@ -1,0 +1,67 @@
+.tirmo-owner-welcome {
+  max-width: 980px;
+}
+
+.tirmo-owner-welcome > header {
+  display: grid;
+  justify-items: start;
+  gap: .9rem;
+  padding: clamp(1.25rem, 5vw, 3.25rem);
+  border: 1px solid var(--line);
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(ellipse at 100% 0, var(--success-bg), transparent 58%),
+    linear-gradient(135deg,var(--card),var(--bg-sand));
+}
+
+.sb-app-shell[data-layout="sketch"] .tirmo-owner-welcome h1 {
+  font-family: "Bricolage Grotesque",var(--font-sans);
+  font-size: clamp(2rem,5vw,3.25rem);
+  overflow-wrap: anywhere;
+}
+
+.tirmo-owner-welcome p {
+  color: var(--muted);
+}
+
+.tirmo-owner-welcome-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+
+.tirmo-owner-welcome-guide {
+  margin-top: 1.4rem;
+}
+
+.tirmo-owner-welcome-guide ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  gap: .75rem;
+  margin-block: .8rem 1rem;
+}
+
+.tirmo-owner-welcome-guide li {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+
+.tirmo-owner-welcome-guide li > span {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: .6rem;
+  border-radius: .65rem;
+  background: var(--success-bg);
+  color: var(--accent);
+}
+
+.tirmo-owner-welcome-guide li > p {
+  margin-top: .4rem;
+  font-size: .875rem;
+}
