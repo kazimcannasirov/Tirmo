@@ -1,9 +1,9 @@
 {
-  "projectId": "top-sentry-wd997",
+  "projectId": "tirmo-test",
   "appId": "1:422103073698:web:9952fd173af41e81ada8fb",
   "apiKey": "AIzaSyCB840ygqRl9ToDQ7qjyxpxLVJnEl-BWe0",
-  "authDomain": "top-sentry-wd997.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-salonbook-8d8e4fef-e69e-4b4b-af28-ef8650a9b76c",
+  "authDomain": "tirmo-test.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
   "storageBucket": "top-sentry-wd997.firebasestorage.app",
   "messagingSenderId": "422103073698",
   "measurementId": "",
