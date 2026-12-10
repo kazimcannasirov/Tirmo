@@ -16,10 +16,16 @@ import { BookingNotificationsPanel } from './BookingNotificationsPanel';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
-  Building2,
   CalendarClock,
+  ClipboardList,
+  CreditCard,
+  Eye,
+  Image,
+  Link2,
+  Settings2,
+  Building2,
   CheckCircle2,
-  Edit3,
+  Menu,
   Lock,
   MapPin,
   Phone,
@@ -107,6 +113,20 @@ function salonToEditInput(salon: Salon): SalonEditInput {
   };
 }
 
+type SalonMenuSection = 'details' | 'photos' | 'services' | 'staff' | 'schedules' | 'preview' | 'share' | 'subscription';
+
+const salonMenuIcons = {
+  profile:Building2,operations:Settings2,account:CreditCard,
+  details:ClipboardList,photos:Image,services:Scissors,staff:Users,
+  schedules:CalendarClock,preview:Eye,share:Link2,subscription:CreditCard,
+} as const;
+
+const salonMenuGroups = [
+  {label:'profile',sections:['details','photos']},
+  {label:'operations',sections:['services','staff','schedules']},
+  {label:'account',sections:['preview','share','subscription']},
+] as const;
+
 export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
   useSiteLanguage();
   const {
@@ -122,7 +142,8 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
   } = useFirebase();
 
   const [editingSalonId, setEditingSalonId] = useState<string | null>(null);
-  const [schedulingSalonId, setSchedulingSalonId] = useState<string | null>(null);
+  const [menuSection,setMenuSection] = useState<SalonMenuSection>('details');
+  const [mobileDetail,setMobileDetail] = useState(false);
   const [editDraft, setEditDraft] = useState<SalonEditInput | null>(null);
   const [editErrors, setEditErrors] = useState<SalonValidationErrors>({});
   const [isSaving, setIsSaving] = useState(false);
@@ -187,23 +208,20 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
     }
   };
 
-  const startEditing = (salon: Salon) => {
-    setSchedulingSalonId(null);
+  const startEditing = (salon: Salon, section:SalonMenuSection = 'details') => {
+    if (isSaving) return;
     setEditingSalonId(salon.id);
+    setMenuSection(section);
+    setMobileDetail(section!=='details');
     setEditDraft(salonToEditInput(salon));
     setEditErrors({});
     setSaveError(null);
     setSaveSuccessId(null);
   };
 
-  const toggleScheduling = (salonId: string) => {
-    setEditingSalonId(null);
-    setEditDraft(null);
-    setSaveSuccessId(null);
-    setSchedulingSalonId((prev) => (prev === salonId ? null : salonId));
-  };
-
   const cancelEditing = () => {
+    if (isSaving) return;
+    if (editingSalonId) document.getElementById('salon-manage-'+editingSalonId)?.focus({preventScroll:true});
     setEditingSalonId(null);
     setEditDraft(null);
     setEditErrors({});
@@ -274,9 +292,17 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
     e.preventDefault();
     if (!editDraft) return;
 
-    const validation = validateSalonRegistrationAll(editDraft);
-    if (!validation.isValid) {
-      setEditErrors(validation.errors);
+    const preserveSchedule = ownerSalons.find(salon=>salon.id===salonId)?.approvalStatus==='approved';
+    const {errors}=validateSalonRegistrationAll(editDraft);
+    if (preserveSchedule) {
+      delete errors.workingHours;
+      delete errors.services;
+    }
+    if (Object.keys(errors).length) {
+      setEditErrors(errors);
+      if (errors.workingHours) setMenuSection('schedules');
+      else if (errors.services) setMenuSection('services');
+      else setMenuSection('details');
       setSaveError(
         tx("mySalons.m5af167e64c")
       );
@@ -287,10 +313,11 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
     setSaveError(null);
     setIsSaving(true);
     try {
-      await updateOwnerSalonInFirestore(salonId, editDraft);
+      await updateOwnerSalonInFirestore(salonId, editDraft, {preserveSchedule});
       await refreshApprovedSalons();
-      setEditingSalonId(null);
       setEditDraft(null);
+      setEditingSalonId(null);
+      document.getElementById('salon-manage-'+salonId)?.focus({preventScroll:true});
       setSaveSuccessId(salonId);
     } catch {
       setSaveError(
@@ -441,7 +468,9 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
             const statusMeta = APPROVAL_STATUS_META[statusKey];
             const isApproved = statusKey === 'approved';
             const isEditing = editingSalonId === salon.id && editDraft !== null;
-            const isScheduling = schedulingSalonId === salon.id && isApproved;
+            const isScheduleSection = menuSection==='services'||menuSection==='staff'||menuSection==='schedules';
+            const showDraft = menuSection==='details'||(!isApproved&&isScheduleSection);
+            const menuId = 'salon-management-'+salon.id;
             const justSaved = saveSuccessId === salon.id;
             const activeServicesCount = salon.services.filter(
               (s) => s.isActive !== false
@@ -456,8 +485,8 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                 className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden sb-panel"
               >
                 {/* Top Summary Card */}
-                <div className="p-6 flex flex-col lg:flex-row gap-6">
-                  <div className="w-full lg:w-56 aspect-[4/3] rounded-tl-[48px] rounded-br-md overflow-hidden bg-[var(--sb-soft)] shrink-0 border border-[color:var(--sb-border)]">
+                <div className="p-6 flex flex-col lg:flex-row gap-6" data-managing={isEditing || undefined}>
+                  <div hidden={isEditing} className="w-full lg:w-56 aspect-[4/3] rounded-tl-[48px] rounded-br-md overflow-hidden bg-[var(--sb-soft)] shrink-0 border border-[color:var(--sb-border)]">
                     <ImageWithFallback
                       loading="lazy"
                       src={salon.coverImage}
@@ -496,40 +525,11 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Button variant="secondary"
-                          type="button"
-                          onClick={() =>
-                            onNavigate({ name: 'profile', salonSlug: salon.slug })
-                          }
-                          className="inline-flex items-center gap-1.5"
-                        >
-                          <span>{tx("mySalons.mda2d75bd15")}</span>
-                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                        </Button>
-
-                        {isApproved && (
-                          <Button variant="primary"
-                            type="button"
-                            onClick={() => toggleScheduling(salon.id)}
-                            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-[18px] transition-colors cursor-pointer ${
-                              isScheduling
-                                ? 'bg-[var(--sb-accent)] text-white'
-                                : 'bg-[var(--sb-black)] text-white'
-                            }`}
-                          >
-                            <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>
-                              {isScheduling
-                                ? tx("mySalons.m5ca0ec80bd")
-                                : tx("mySalons.mc754566fe0")}
-                            </span>
-                          </Button>
-                        )}
-
                         {isEditing ? (
                           <Button variant="ghost"
                             type="button"
                             onClick={cancelEditing}
+                            id={'salon-manage-'+salon.id} aria-expanded="true" aria-controls={menuId}
                             className="inline-flex items-center gap-1.5"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -539,16 +539,17 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                           <Button variant="secondary"
                             type="button"
                             onClick={() => startEditing(salon)}
+                            id={'salon-manage-'+salon.id} aria-expanded="false" aria-controls={menuId}
                             className="inline-flex items-center gap-1.5"
                           >
-                            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <Menu className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{tx("mySalons.mf644f2065b")}</span>
                           </Button>
                         )}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-[color:var(--sb-muted)] pt-2 border-t border-[color:var(--sb-border)]">
+                    <div hidden={isEditing} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-[color:var(--sb-muted)] pt-2 border-t border-[color:var(--sb-border)]">
                       <div className="inline-flex items-center gap-1.5">
                         <MapPin
                           className="w-3.5 h-3.5 text-[color:var(--sb-accent)] shrink-0"
@@ -583,7 +584,7 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                       </div>
                     </div>
 
-                    <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-3 flex items-start gap-2.5 text-xs text-[color:var(--sb-muted)]">
+                    <div hidden={isEditing} className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-3 flex items-start gap-2.5 text-xs text-[color:var(--sb-muted)]">
                       <Lock
                         className="w-3.5 h-3.5 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -611,31 +612,54 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                   </div>
                 </div>
 
-                <SalonSharePanel salon={salon} />
-                <SalonPhotoManager salon={salon} />
-                <SalonSubscriptionPanel salonId={salon.id} approved={statusKey === 'approved'} />
-
-                {/* Approved Salon Scheduling & Staff Manager */}
-                {isScheduling && (
-                  <SalonSchedulingManager
-                    salon={salon}
-                    bookings={ownerBookings}
-                    bookingsLoading={ownerBookingsLoading}
-                    bookingsError={ownerBookingsError}
-                    onClose={() => setSchedulingSalonId(null)}
-                    onSaved={async () => {
-                      await refreshApprovedSalons();
-                    }}
-                  />
-                )}
-
-                {/* Inline Owner Edit Form */}
                 {isEditing && editDraft && (
+                  <section id={menuId} aria-label={tx('salonManagement.menu')}
+                    className="tirmo-salon-management" data-mobile-detail={mobileDetail || undefined}
+                    onKeyDown={event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.stopPropagation();cancelEditing();}}}>
+                    <nav className="tirmo-salon-management-nav" aria-label={tx('salonManagement.menu')}>
+                      {salonMenuGroups.map(group=>{
+                        const GroupIcon=salonMenuIcons[group.label];
+                        return <div key={group.label}>
+                          <h3><GroupIcon size={15} aria-hidden="true"/>{tx('salonManagement.'+group.label)}</h3>
+                          {group.sections.filter(section=>section!=='staff'||isApproved).map(section=>{
+                            const Icon=salonMenuIcons[section];
+                            return <button key={section} type="button" aria-pressed={menuSection===section}
+                              disabled={isSaving} onClick={()=>{setMenuSection(section);setMobileDetail(true);}}>
+                              <Icon size={16} aria-hidden="true"/><span>{tx('salonManagement.'+section)}</span>
+                            </button>;
+                          })}
+                        </div>;
+                      })}
+                    </nav>
+                    <div className="tirmo-salon-management-panel">
+                      <Button variant="ghost" className="tirmo-salon-management-back"
+                        disabled={isSaving} onClick={()=>setMobileDetail(false)}>{tx('salonManagement.back')}</Button>
+                      <h3 className="tirmo-salon-management-title">{tx('salonManagement.'+menuSection)}</h3>
+                      {menuSection==='photos'&&<SalonPhotoManager salon={salon}/>}
+                      {menuSection==='share'&&<SalonSharePanel salon={salon}/>}
+                      {menuSection==='subscription'&&<SalonSubscriptionPanel salonId={salon.id} approved={isApproved}/>}
+                      {menuSection==='preview'&&<Button variant="secondary" iconRight={ArrowRight}
+                        onClick={()=>onNavigate({name:'profile',salonSlug:salon.slug})}>{tx('mySalons.mda2d75bd15')}</Button>}
+                      {isApproved&&<div hidden={!isScheduleSection}>
+                        <SalonSchedulingManager salon={salon} bookings={ownerBookings} bookingsLoading={ownerBookingsLoading}
+                          bookingsError={ownerBookingsError} onClose={cancelEditing} onSaved={refreshApprovedSalons}
+                          initialTab={isScheduleSection?menuSection:'services'} onTabChange={setMenuSection}/>
+                      </div>}
+                      <div hidden={!showDraft}>
                   <form
                     onSubmit={(e) => void handleSaveEdit(e, salon.id)}
                     noValidate
-                    className="border-t border-[color:var(--sb-border)] bg-[var(--sb-bg)] p-6 space-y-6"
+                    className="space-y-5"
                   >
+                    {saveError && (
+                      <div
+                        role="alert"
+                        className="bg-[var(--sb-black)]/8 border border-[color:var(--sb-border)] rounded-[18px] p-3.5 text-xs font-medium text-[color:var(--danger)]"
+                      >
+                        {systemText(saveError)}
+                      </div>
+                    )}
+                    <div hidden={menuSection!=='details'} className="space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         
@@ -657,15 +681,6 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                         <span>{tx("mySalons.m1c47f71b27")}</span>
                       </label>
                     </div>
-
-                    {saveError && (
-                      <div
-                        role="alert"
-                        className="bg-[var(--sb-black)]/8 border border-[color:var(--sb-border)] rounded-[18px] p-3.5 text-xs font-medium text-[color:var(--danger)]"
-                      >
-                        {systemText(saveError)}
-                      </div>
-                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -885,8 +900,10 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                       </div>
                     </div>
 
+                    </div>
+
                     {/* Working hours */}
-                    <div className="space-y-2.5">
+                    <div hidden={menuSection!=='schedules'} className="space-y-2.5">
                       <span className="block text-xs font-semibold text-[color:var(--sb-ink)]">
                         {tx("mySalons.mdc618a8b50")}</span>
                       <div className="divide-y divide-[#392B26]/10 border border-[color:var(--sb-border)] rounded-[18px] bg-[var(--sb-card)]">
@@ -925,7 +942,7 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                     </div>
 
                     {/* Services */}
-                    <div className="space-y-3">
+                    <div hidden={menuSection!=='services'} className="space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-[color:var(--sb-ink)]">
                           {tx("mySalons.m7deff58ce1")}{editDraft.services.length})
@@ -1050,6 +1067,9 @@ export function MySalonsPage({ onNavigate }: MySalonsPageProps) {
                       </Button>
                     </div>
                   </form>
+                      </div>
+                    </div>
+                  </section>
                 )}
               </Reveal>
             );

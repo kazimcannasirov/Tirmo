@@ -1,3 +1,4 @@
+import {rateCustomer,reviewSalon} from './reputation';
 import {updateWaitlist} from './waitlists';
 import { createChatHandler } from './chat/route';
 import { EpointGateway } from './epoint';
@@ -28,7 +29,7 @@ export function createApi(config: BackendConfig, gateway = new EpointGateway()) 
     catch(e){res.status(e instanceof ApiError?e.status:503).json({error:e instanceof ApiError?e.code:'unavailable'});}
   });
   app.get('/api/health', (_req,res) => { res.json({ status: 'ok', bookingConfigured: identity.configured() }); });
-  for (const [route,handler] of [['create',createBooking],['status',updateBookingStatus],['reschedule',rescheduleBooking],['reschedule-options',rescheduleOptions],['manual-create',createManualBooking],['manual-options',manualBookingOptions],['waitlist',updateWaitlist],['salon-approval',approveSalon],['salon-access',async(db:BookingDatabase,uid:string,d:any)=>{const info=await salonAccessInfo(db,uid,d);return {...info,paymentConfigured:gateway.configured()};}],['salon-trial',startSalonTrial],['payment-create',(db:BookingDatabase,uid:string,d:any)=>createCheckout(db,gateway,uid,d)],['payment-check',(db:BookingDatabase,uid:string,d:any)=>checkCheckout(db,gateway,uid,d)]] as const) {
+  for (const [route,handler] of [['create',createBooking],['status',updateBookingStatus],['reschedule',rescheduleBooking],['reschedule-options',rescheduleOptions],['manual-create',createManualBooking],['manual-options',manualBookingOptions],['waitlist',updateWaitlist],['customer-rating',rateCustomer],['salon-review',reviewSalon],['salon-approval',approveSalon],['salon-access',async(db:BookingDatabase,uid:string,d:any)=>{const info=await salonAccessInfo(db,uid,d);return {...info,paymentConfigured:gateway.configured()};}],['salon-trial',startSalonTrial],['payment-create',(db:BookingDatabase,uid:string,d:any)=>createCheckout(db,gateway,uid,d)],['payment-check',(db:BookingDatabase,uid:string,d:any)=>checkCheckout(db,gateway,uid,d)]] as const) {
     app.post(`/api/booking/${route}`, async (req,res) => {
       res.set('Cache-Control','no-store');
       try {

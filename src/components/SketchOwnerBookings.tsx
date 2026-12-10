@@ -1,3 +1,4 @@
+import {CustomerRatingControl} from './RatingControls';
 import {useEffect,useState} from 'react';
 import {MoreHorizontal} from 'lucide-react';
 import {Button} from './ui/Button.jsx';
@@ -18,6 +19,7 @@ export function SketchOwnerBookings({rows,updating,onStatus,showDate=false}:{row
   <td className="sk-agenda-status" data-label={tx('sketch.status')}><span className={'sk-status '+booking.status}>{systemText(BOOKING_STATUS_META[booking.status].label)}</span></td>
   <td className="tirmo-agenda-price" data-label={tx('sketch.price')}>{formatPriceAzn(booking.totalPriceAzn)}</td>
   <td className="sk-agenda-actions" data-label={tx('sketch.actions')}><div className="sk-booking-actions">
+                          <CustomerRatingControl booking={booking}/>
    {booking.status==='pending'&&<Button variant="primary" disabled={updating!==null} loading={updating===booking.id} onClick={()=>void onStatus(booking,'confirmed')}>{tx('booking.m66c7d89c60')}</Button>}
    {booking.status==='confirmed'&&<Button variant="primary" disabled={updating!==null} loading={updating===booking.id} onClick={()=>void onStatus(booking,'completed')}>{tx('design.complete')}</Button>}
    {(booking.status==='pending'||booking.status==='confirmed')&&<details className="sk-row-actions" onToggle={event=>{if(event.currentTarget.open)document.querySelectorAll<HTMLDetailsElement>('.sk-row-actions[open]').forEach(item=>{if(item!==event.currentTarget)item.open=false;});}} onKeyDown={event=>{if(event.key==='Escape'){event.currentTarget.open=false;event.currentTarget.querySelector('summary')?.focus();event.stopPropagation();}}}><summary aria-label={tx('design.moreActions')+' · '+booking.customerName}><MoreHorizontal size={20} aria-hidden="true"/></summary><div>

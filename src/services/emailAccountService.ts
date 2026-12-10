@@ -1,3 +1,4 @@
+import {parseCustomerAge} from '../utils/customerProfile';
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,reload,updateProfile,type User} from 'firebase/auth';
 import {doc,getDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {auth,db,waitForAuthPersistence} from '../firebase';
@@ -30,7 +31,8 @@ export async function completeEmailRegistration(input:EmailRegistrationInput,own
    return;
   }
   const initial=buildInitialCustomerProfilePayload({uid:user.uid,displayName:input.displayName,email:user.email});
-  transaction.set(profileRef,{...initial,phone:input.phone.trim(),role:owner?'salon_owner':'customer',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  const age=owner?undefined:parseCustomerAge(input.age??'');
+  transaction.set(profileRef,{...initial,...(age===undefined?{}:{age}),phone:input.phone.trim(),role:owner?'salon_owner':'customer',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   if(owner){
    if(salon?.exists())throw Error(tx('emailAccount.failed'));
    const draft:SalonRegistrationDraft={requestedPlan:input.requestedPlan,name:input.salonName,salonType:input.categories[0]==='barber'?'barber':'beauty',categories:input.categories,unisex:false,tagline:input.salonName,description:input.description,city:input.city,district:input.district,address:input.address,businessPhone:input.businessPhone,instagramHandle:'',coverImageKey:'heroAtelier',workingHours:DEFAULT_WORKING_HOURS.map(day=>({...day,isClosed:true})),services:[{id:'first-service',category:DATA.d06c0b90642,name:input.serviceName,description:'',priceAzn:Number(input.servicePrice),durationMinutes:Number(input.serviceDuration)}]};

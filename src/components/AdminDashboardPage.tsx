@@ -670,7 +670,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           aria-label={tx("admin.m6119e7e282")}
           className="sk-admin-sidebar w-full lg:w-64 shrink-0 bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden sb-panel"
         >
-          <button type="button" className="sk-brand sk-admin-brand" onClick={()=>onNavigate({name:'home'})}><SalonBookLogo size="sm"/></button>
+          <SalonBookLogo size="sm" className="sk-brand sk-admin-brand" onNavigateHome={()=>onNavigate({name:'home'})}/>
           <div className="p-5 bg-[var(--sb-soft)] border-b border-[color:var(--sb-border)] space-y-1.5 sb-panel-header">
             <div className="flex items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--sb-accent)]">
@@ -744,7 +744,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         </aside>
 
         {/* Main Dashboard Workspace */}
-        <main className="sk-admin-workspace flex-1 min-w-0 w-full space-y-6">
+        <div className="sk-admin-workspace flex-1 min-w-0 w-full space-y-6">
           {decisionFeedback && (
             <div
               role={decisionFeedback.type === 'error' ? 'alert' : 'status'}
@@ -1081,7 +1081,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
               )}
             </>
-        </main>
+        </div>
       </div>
 
       {/* Confirmation Dialog for Approve / Reject Decisions */}

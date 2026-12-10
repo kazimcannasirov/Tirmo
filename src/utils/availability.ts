@@ -21,7 +21,7 @@ import {
 
 export const BAKU_TIME_ZONE = 'Asia/Baku';
 export const DEFAULT_SLOT_STEP_MINUTES = 30;
-export const DEFAULT_CALENDAR_DAYS = 21;
+const ADVANCE_BOOKING_MONTHS = 3;
 
 const UTC_DAY_TO_STAFF_KEY: StaffDayKey[] = [
   'sun',
@@ -90,6 +90,12 @@ export function addDaysToIsoDate(dateIso: string, offsetDays: number): string {
   const mm = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(utcDate.getUTCDate()).padStart(2, '0');
   return `${yy}-${mm}-${dd}`;
+}
+
+/** Last day of the third calendar month after the current Baku month. */
+export function bookingCalendarEndDate(todayIso: string): string {
+  const [year, month] = todayIso.split('-').map(Number);
+  return new Date(Date.UTC(year, month + ADVANCE_BOOKING_MONTHS, 0)).toISOString().slice(0, 10);
 }
 
 export function formatIsoDateAz(dateIso: string): {dayNumber:number;monthName:string;monthShort:string;weekdayFull:string;weekdayShort:string;shortLabel:string;longLabel:string} {
@@ -845,7 +851,9 @@ export function buildAvailabilityCalendarDays(params: {
   bakuClock?: BakuClockInfo;
 }): AvailabilityCalendarDay[] {
   const bakuClock = params.bakuClock ?? getBakuClock();
-  const count = Math.max(1, Math.min(31, params.daysCount ?? DEFAULT_CALENDAR_DAYS));
+  const lastDateIso = bookingCalendarEndDate(bakuClock.dateIso);
+  const horizonDays = (Date.parse(lastDateIso) - Date.parse(bakuClock.dateIso)) / 86_400_000 + 1;
+  const count = Math.max(1, Math.min(horizonDays, params.daysCount ?? horizonDays));
   const result: AvailabilityCalendarDay[] = [];
 
   for (let offset = 0; offset < count; offset++) {

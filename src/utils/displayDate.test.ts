@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {displayDate,displayDateParts} from './displayDate';
+import {displayCalendarMonth,displayDate,displayDateParts} from './displayDate';
 import {formatIsoDateAz} from './availability';
 import {i18n,formatClock,formatLegacyDateLabel} from '../i18n/core';
 test('display dates follow each selected locale with complete month/weekday names and Baku rollover',async()=>{
@@ -17,4 +17,12 @@ test('display dates follow each selected locale with complete month/weekday name
  assert.equal(displayDate(new Date('invalid'),'az'),'—');
  assert.equal(displayDateParts(new Date('invalid'),'az'),null);
  await i18n.changeLanguage('az');
+});
+
+test('calendar headings use full standalone month names across languages',()=>{
+ const azMonths = ['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
+ assert.deepEqual(azMonths.map((_,index)=>displayCalendarMonth(2026,index+1,'az')),azMonths.map(month=>month+' 2026'));
+ assert.equal(displayCalendarMonth(2027,1,'ru'),'Январь 2027');
+ assert.equal(displayCalendarMonth(2026,12,'en'),'December 2026');
+ assert.equal(displayCalendarMonth(2026,12,'tr'),'Aralık 2026');
 });

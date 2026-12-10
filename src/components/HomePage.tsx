@@ -1,6 +1,6 @@
 import {SalonPagination,useSalonPage} from './SalonPagination';
 import {useState,type FormEvent} from 'react';
-import {Search,MapPin,ChevronDown} from 'lucide-react';
+import {Search,MapPin,ChevronDown,Scissors,Brush,Hand,Eye,Sparkles,Paintbrush,Zap,Flower2} from 'lucide-react';
 import {Button} from './ui/Button.jsx';
 import {SalonCard} from './SalonCard';
 import {WelcomeAccountCard} from './WelcomeAccountCard';
@@ -9,6 +9,17 @@ import {useSiteLanguage} from '../i18n/react';
 import {tx,systemText} from '../i18n/core';
 import {SALON_CATEGORY_OPTIONS} from '../utils/salonCategories';
 import type {AppView,Salon} from '../types/salon';
+const categoryIcons = {
+ 'barber': Scissors,
+ 'womens-hair': Brush,
+ 'nails': Hand,
+ 'brows-lashes': Eye,
+ 'cosmetology': Sparkles,
+ 'makeup-bridal': Paintbrush,
+ 'hair-removal': Zap,
+ 'spa': Flower2,
+};
+
 interface Props{showOwner?:boolean;approvedSalons:Salon[];approvedSalonsLoading:boolean;approvedSalonsError:string|null;locationOptions:string[];onNavigate:(view:AppView)=>void;onOpenSalon:(slug:string)=>void;onLoginSuccess?:()=>void;}
 /** Public discovery UI only. Navigation uses the existing directory filters and auth routes. */
 export function HomePage({showOwner=false,approvedSalons,approvedSalonsLoading,approvedSalonsError,locationOptions,onNavigate,onOpenSalon}:Props){
@@ -38,7 +49,7 @@ export function HomePage({showOwner=false,approvedSalons,approvedSalonsLoading,a
   </form>
   <section className="tirmo-discovery-section" aria-labelledby="home-categories-title">
    <h2 id="home-categories-title">{tx('discovery.title')}</h2>
-   <div className="tirmo-discovery-categories">{SALON_CATEGORY_OPTIONS.map(category=><Button variant="secondary" key={category.value} onClick={()=>onNavigate({name:'directory',initialCategory:category.value,initialQuery:'',initialLocation:'all'})}>{category.label}</Button>)}</div>
+   <div className="tirmo-discovery-categories">{SALON_CATEGORY_OPTIONS.map(category=><Button variant="secondary" key={category.value} iconLeft={categoryIcons[category.value]} onClick={()=>onNavigate({name:'directory',initialCategory:category.value,initialQuery:'',initialLocation:'all'})}>{category.label}</Button>)}</div>
   </section>
   <section id="featured-salons" className="tirmo-discovery-section" aria-labelledby="featured-title" aria-busy={approvedSalonsLoading}>
    <header className="tirmo-discovery-section-heading"><h2 id="featured-title">{tx('discoveryRefresh.featured')}</h2><Button variant="secondary" onClick={()=>onNavigate({name:'directory'})}>{tx('sketch.showSalons')}</Button></header>

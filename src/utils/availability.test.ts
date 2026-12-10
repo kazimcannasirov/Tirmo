@@ -555,3 +555,19 @@ test('outside-salon-hours policy: permitted staff use their own earlier/later sh
   );
 });
 
+
+
+test('booking calendar covers the current date and the following three full calendar months', () => {
+  const salon = createTestSalon();
+  const days = buildAvailabilityCalendarDays({
+    salon,
+    selectedServices: [salon.services[0]],
+    selectedStaffId: 'staff-a',
+    realBookings: [],
+    bakuClock: {dateIso:'2026-12-10', minutesFromMidnight:0, dayKey:'thu'},
+  });
+  assert.equal(days[0].dateIso, '2026-12-10');
+  assert.equal(days.at(-1)?.dateIso, '2027-03-31');
+  assert.equal(days.some(day => day.dateIso === '2027-01-04' && day.availableCount > 0), true);
+  assert.equal(days.some(day => day.dateIso === '2027-03-31' && day.availableCount > 0), true);
+});

@@ -45,6 +45,7 @@ interface SalonSchedulingManagerProps {
   onClose: () => void;
   onSaved: () => Promise<void>;
   initialTab?: ManagerTab;
+  onTabChange?: (tab:ManagerTab)=>void;
 }
 
 type ManagerTab = 'services' | 'staff' | 'schedules';
@@ -57,6 +58,7 @@ export function SalonSchedulingManager({
   onClose,
   onSaved,
   initialTab='services',
+  onTabChange,
 }: SalonSchedulingManagerProps) {
   useSiteLanguage();
   const initialWorkingHours =
@@ -65,8 +67,10 @@ export function SalonSchedulingManager({
       : DEFAULT_WORKING_HOURS.map((w) => ({ ...w }));
 
   const [cancellationNoticeHours,setCancellationNoticeHours] = useState(salon.cancellationNoticeHours ?? 0);
-  const [activeTab, setActiveTab] = useState<ManagerTab>(initialTab);
-  useEffect(()=>setActiveTab(initialTab),[initialTab]);
+  const [ownTab,setOwnTab] = useState<ManagerTab>(initialTab);
+  const activeTab = onTabChange ? initialTab : ownTab;
+  const setActiveTab = onTabChange ?? setOwnTab;
+  useEffect(()=>setOwnTab(initialTab),[initialTab]);
 
   const [services, setServices] = useState<SalonServiceDraft[]>(() =>
     salon.services.length > 0
@@ -325,10 +329,10 @@ export function SalonSchedulingManager({
     <form
       onSubmit={(e) => void handleSubmit(e)}
       noValidate
-      className="border-t border-[color:var(--sb-border)] bg-[var(--sb-bg)] p-6 space-y-6"
+      className={onTabChange?"space-y-5":"border-t border-[color:var(--sb-border)] bg-[var(--sb-bg)] p-6 space-y-6"}
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[color:var(--sb-border)]">
+      {!onTabChange&&<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[color:var(--sb-border)]">
         <div>
           
           <Reveal as="h3" className="text-lg sm:text-xl font-bold text-[color:var(--sb-ink)] sb-heading-small">
@@ -343,10 +347,10 @@ export function SalonSchedulingManager({
           <X className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{tx("mySalons.m16e8726c6c")}</span>
         </Button>
-      </div>
+      </div>}
 
       {/* Sub-navigation Tabs */}
-      <div data-button-group
+      <div hidden={Boolean(onTabChange)} data-button-group
         role="tablist"
         aria-label={tx("mySalons.m15b79bef48")}
         className="flex flex-wrap gap-2"
@@ -739,6 +743,12 @@ export function SalonSchedulingManager({
                         )}
                       </div>
 
+                      <label className="sm:col-span-12 block min-w-0">
+                        <span>{tx('staffPublic.bio')}</span>
+                        <textarea rows={3} maxLength={600} value={member.bio??''}
+                          onChange={event=>handleUpdateStaff(member.id,{bio:event.target.value})}
+                          className="w-full min-w-0 rounded-lg border border-[color:var(--sb-border)] px-3 py-2"/>
+                      </label>
                       <div className="sm:col-span-2">
                         <label className="block text-[11px] font-semibold text-[color:var(--sb-muted)] mb-1">
                           {tx("mySalons.m5e275c1ed3")}</label>

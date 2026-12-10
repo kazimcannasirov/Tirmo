@@ -1,4 +1,7 @@
 {
+  "salonManagement": {"gallery": "Galeri", "menu": "Salon menüsü", "profile": "Salon profili", "operations": "İş yönetimi", "account": "Paylaşım ve hesap", "details": "Temel bilgiler", "photos": "Fotoğraflar", "services": "Hizmetler", "staff": "Uzmanlar", "schedules": "Çalışma programı", "preview": "Önizleme", "share": "Paylaşım bağlantısı ve QR", "subscription": "Abonelik", "back": "Menüye dön"},
+  "staffPublic": {"team": "Uzmanlar", "bio": "Tanıtım (isteğe bağlı)", "missing": "Uzman bulunamadı", "services": "Hizmetler ve fiyatlar", "book": "{{name}} ile randevu al"},
+  "reputation": {"age": "Yaş", "invalidAge": "Yaşınızı tam sayı olarak girin.", "customerScore": "Müşteri puanı", "score": "Puan: {{score}}", "stars": "{{count}} yıldız", "rateCustomer": "Müşteriyi değerlendir", "customerRating": "Müşteriye verilen puan", "ratingError": "Puan kaydedilemedi. Tekrar deneyin.", "completedOnly": "Yorum bırakmak için bu salonda tamamlanmış bir randevunuz olmalı.", "share": "Paylaş"},
   "ownerWelcome": {"named": "Hoş geldin, {{name}}!", "greeting": "Hoş geldin!", "intro": "Salonunu Tirmo’da yönetmeye buradan başla.", "pending": "Onay bekliyor", "approved": "Onaylandı", "rejected": "Onaylanmadı", "pendingHint": "Başvurun inceleniyor. Bu sırada salon bilgilerini tamamlayabilirsin.", "approvedHint": "Salonun hazır. Çalışma saatlerini ve randevuları panelden yönet.", "rejectedHint": "Salon bilgilerini gözden geçir ve sonraki adım için destekle iletişime geç.", "guide": "İlk adımlar", "photos": "Salon fotoğrafları", "photosHint": "Müşteriler için salonunun ve işlerinin gerçek fotoğraflarını ekle.", "services": "Hizmetler ve uzmanlar", "servicesHint": "Hizmetleri, fiyatları ve uzmanların çalışma saatlerini kontrol et.", "bookings": "Randevular ve abonelik", "bookingsHint": "Randevuları, planını ve deneme süreni panelden takip et.", "continue": "Salon sahibi panelini aç"},
   "siteTheme": {"light": "Açık mod", "dark": "Koyu mod", "system": "Sistem modu", "switch": "{{current}} · {{next}} seç"},
   "salonBrowse": {"pagination": "Salon sayfaları", "previous": "Önceki sayfa", "next": "Sonraki sayfa", "page": "Sayfa {{page}}", "favorite": "{{salon}} · Favori", "save": "Favorilere ekle", "remove": "Favorilerden çıkar", "favorites": "Favorilerim", "empty": "Henüz favori salonun yok."},
@@ -1382,6 +1385,7 @@
     "m4b63cc5b24": "Platform Hakkında"
   },
   "salon": {
+    "reviewSubmitError": "Yorum gönderilemedi. Lütfen tekrar deneyin.",
     "mf747fd19ef": "{{brand}} — Ana sayfa",
     "mf70662d4e6": "{{brand}}",
     "mb6a53e5068": "Onaylı salon",
@@ -1609,7 +1613,7 @@
     "experience_many": "{{count}} yıllık deneyim",
     "experience_other": "{{count}} yıllık deneyim",
     "photoUpload": {
-      "dropzone": "Görseli buraya sürükleyin veya seçin",
+      "dropzone": "Fotoğraf ekle",
       "formats": "JPG, PNG, WebP · en fazla 12 MB",
       "remove": "{{label}} fotoğrafını sil"
     },
@@ -1827,7 +1831,7 @@
   },
   "discovery": {
     "eyebrow": "Hizmetler",
-    "title": "Ne arıyorsun?",
+    "title": "Hizmet kategorileri",
     "barber": "Berber",
     "beauty": "Güzellik salonu",
     "nails": "Tırnak",

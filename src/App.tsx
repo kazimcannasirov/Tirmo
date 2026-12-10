@@ -1,3 +1,4 @@
+import {TirmoEntrance} from './components/TirmoEntrance';
 import {OwnerWelcomePage} from './components/OwnerWelcomePage';
 import {FavoriteSalonsPage} from './components/FavoriteSalonsPage';
 import {Button} from './components/ui/Button.jsx';
@@ -31,6 +32,7 @@ const DirectoryPage = lazy(() => import('./components/DirectoryPage').then(modul
 const LoginPage = lazy(() => import('./components/LoginPage').then(module => ({ default: module.LoginPage })));
 const OwnerDashboardPage=lazy(()=>import('./components/OwnerDashboardPage').then(module=>({default:module.OwnerDashboardPage})));
 const MySalonsPage = lazy(() => import('./components/MySalonsPage').then(module => ({ default: module.MySalonsPage })));
+const StaffProfilePage = lazy(() => import('./components/StaffProfilePage').then(module => ({ default: module.StaffProfilePage })));
 const SalonProfilePage = lazy(() => import('./components/SalonProfilePage').then(module => ({ default: module.SalonProfilePage })));
 const SalonRegistrationPage = lazy(() => import('./components/SalonRegistrationPage').then(module => ({ default: module.SalonRegistrationPage })));
 
@@ -82,7 +84,9 @@ function SalonBookShell() {
     [i18n.language, publicSalons]
   );
 
+  const pendingSignInRoute = useRef(false);
   const handleNavigate = useCallback((view: AppView) => {
+    pendingSignInRoute.current = false;
     if (view.name === 'directory') {
       setFilters({
         ...DEFAULT_FILTERS,
@@ -104,11 +108,11 @@ function SalonBookShell() {
     if(!user){routedAccount.current=null;return;}
     if(!authReady||profileLoading||profileError||adminCheckLoading||customerProfile?.uid!==user.uid||routedAccount.current===user.uid)return;
     routedAccount.current=user.uid;
-    if(currentView.name==='home'||currentView.name==='login')handleNavigate({name:isAdmin?'admin':customerProfile.role==='salon_owner'?'ownerDashboard':'directory'});
+    if(pendingSignInRoute.current||currentView.name==='login')handleNavigate({name:isAdmin?'admin':customerProfile.role==='salon_owner'?'ownerDashboard':customerProfile.age===undefined?'customerProfile':'directory'});
   },[user,authReady,profileLoading,profileError,adminCheckLoading,customerProfile,isAdmin,currentView.name,handleNavigate,navigationEpoch]);
   const handleAuthComplete=useCallback(()=>{
-    if(user&&customerProfile?.uid===user.uid&&!profileLoading&&!profileError&&!adminCheckLoading){routedAccount.current=user.uid;handleNavigate({name:isAdmin?'admin':customerProfile.role==='salon_owner'?'ownerDashboard':'directory'});}
-    else{routedAccount.current=null;handleNavigate({name:'home'});}
+    if(user&&customerProfile?.uid===user.uid&&!profileLoading&&!profileError&&!adminCheckLoading){routedAccount.current=user.uid;handleNavigate({name:isAdmin?'admin':customerProfile.role==='salon_owner'?'ownerDashboard':customerProfile.age===undefined?'customerProfile':'directory'});}
+    else{routedAccount.current=null;handleNavigate({name:'home'});pendingSignInRoute.current=true;}
   },[user,customerProfile,profileLoading,profileError,adminCheckLoading,isAdmin,handleNavigate]);
   const showOwner=Boolean(user&&authReady&&(
     (!profileLoading&&!profileError&&customerProfile?.uid===user.uid&&customerProfile?.role==='salon_owner')||
@@ -120,21 +124,20 @@ function SalonBookShell() {
     handleNavigate({ name: 'profile', salonSlug: slug });
   }, [handleNavigate]);
 
+  const isSalonView = currentView.name === 'profile' || currentView.name === 'staffProfile';
   const matchedSalon =
-    currentView.name === 'profile'
+    isSalonView
       ? publicSalons.find((s) => s.slug === currentView.salonSlug) ?? null
       : null;
   const isWaitingForApprovedProfile =
-    currentView.name === 'profile' && !matchedSalon && approvedSalonsLoading;
-  const activeSalon =
-    currentView.name === 'profile'
-      ? matchedSalon
-      : null;
+    isSalonView && !matchedSalon && approvedSalonsLoading;
+  const activeSalon = matchedSalon;
 
   return (
     <div data-design="forest" data-layout="sketch" data-view={currentView.name} data-customer-navigation={customerWorkspace} className="sb-app-shell min-h-screen flex flex-col">
       <SmoothScroll />
       <MotionEnhancer />
+      <TirmoEntrance />
       <Navbar showOwner={showOwner} currentView={currentView} onNavigate={handleNavigate} />
 
       <main className="flex-1 sb-page-transition" key={appViewToHash(currentView)}>
@@ -171,7 +174,7 @@ function SalonBookShell() {
           />
         )}
 
-        {currentView.name === 'profile' && isWaitingForApprovedProfile && (
+        {isWaitingForApprovedProfile && (
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
             <div
               role="status"
@@ -193,7 +196,7 @@ function SalonBookShell() {
           </div>
         )}
 
-        {currentView.name === 'profile' && !isWaitingForApprovedProfile && !activeSalon && (
+        {isSalonView && !isWaitingForApprovedProfile && !activeSalon && (
           <section className="sb-container py-16 space-y-5">
             <h1 className="sb-display text-4xl">{tx("common.m05ed230c70")}</h1>
             <p role={approvedSalonsError ? 'alert' : undefined} className="text-sm text-[#65554F]">{approvedSalonsError ?? tx("common.m189e063a99")}</p>
@@ -201,12 +204,17 @@ function SalonBookShell() {
           </section>
         )}
 
+        {currentView.name==='staffProfile' && activeSalon && (
+          <StaffProfilePage salon={activeSalon} staffId={currentView.staffId} onNavigate={handleNavigate}/>
+        )}
+
         {currentView.name === 'profile' && activeSalon && (
           <SalonProfilePage
-            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso])}
+            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso,currentView.initialStaffId])}
             salon={activeSalon}
             repeat={currentView.repeat}
             initialDateIso={currentView.initialDateIso}
+            initialStaffId={currentView.initialStaffId}
             approvedSalons={publicSalons}
             onSelectSalon={handleOpenSalon}
             onBackToDirectory={() => handleNavigate({ name: 'directory' })}

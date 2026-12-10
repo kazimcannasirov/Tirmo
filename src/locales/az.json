@@ -1,4 +1,7 @@
 {
+  "salonManagement": {"gallery": "Qalereya", "menu": "Salon menyusu", "profile": "Salon profili", "operations": "İşin idarə edilməsi", "account": "Paylaşım və hesab", "details": "Əsas məlumatlar", "photos": "Şəkillər", "services": "Xidmətlər", "staff": "Ustalar", "schedules": "İş qrafiki", "preview": "Önizləmə", "share": "Paylaşım linki və QR", "subscription": "Abunəlik", "back": "Menyuya qayıt"},
+  "staffPublic": {"team": "Ustalar", "bio": "Tanıtım (istəyə bağlı)", "missing": "Usta tapılmadı", "services": "Xidmətlər və qiymətlər", "book": "{{name}} üçün randevu al"},
+  "reputation": {"age": "Yaş", "invalidAge": "Yaşı tam ədədlə yazın.", "customerScore": "Müştəri balı", "score": "Bal: {{score}}", "stars": "{{count}} ulduz", "rateCustomer": "Müştərini qiymətləndir", "customerRating": "Müştəriyə verilən bal", "ratingError": "Qiyməti saxlamaq alınmadı. Yenidən cəhd edin.", "completedOnly": "Rəy yazmaq üçün bu salonda tamamlanmış randevunuz olmalıdır.", "share": "Paylaş"},
   "ownerWelcome": {"named": "Xoş gəldin, {{name}}!", "greeting": "Xoş gəldin!", "intro": "Salonunu Tirmo-da idarə etməyə buradan başla.", "pending": "Təsdiq gözləyir", "approved": "Təsdiqlənib", "rejected": "Təsdiqlənməyib", "pendingHint": "Müraciətin yoxlanılır. Bu arada salon məlumatlarını tamamlaya bilərsən.", "approvedHint": "Salonun hazırdır. İş saatlarını və randevularını paneldən idarə et.", "rejectedHint": "Salon məlumatlarını nəzərdən keçir və növbəti addım üçün dəstəklə əlaqə saxla.", "guide": "İlk addımlar", "photos": "Salon şəkilləri", "photosHint": "Müştərilər üçün salonun və işlərinin real şəkillərini əlavə et.", "services": "Xidmətlər və ustalar", "servicesHint": "Xidmətləri, qiymətləri və ustaların iş saatlarını yoxla.", "bookings": "Randevu və abunə", "bookingsHint": "Randevuların vəziyyətini, planını və sınaq müddətini paneldən izlə.", "continue": "Sahib panelinə keç"},
   "siteTheme": {"light": "Aydın rejim", "dark": "Tünd rejim", "system": "Sistem rejimi", "switch": "{{current}} · {{next}} seç"},
   "salonBrowse": {"pagination": "Salon səhifələri", "previous": "Əvvəlki səhifə", "next": "Növbəti səhifə", "page": "Səhifə {{page}}", "favorite": "{{salon}} · Favori", "save": "Favorilərə əlavə et", "remove": "Favorilərdən çıxar", "favorites": "Favorilərim", "empty": "Favorilərində salon yoxdur."},
@@ -1382,6 +1385,7 @@
     "m4b63cc5b24": "Platforma haqqında"
   },
   "salon": {
+    "reviewSubmitError": "Rəyi göndərmək alınmadı. Yenidən cəhd edin.",
     "mf747fd19ef": "{{brand}} — Ana səhifə",
     "mf70662d4e6": "{{brand}}",
     "mb6a53e5068": "Təsdiqlənmiş salon",
@@ -1609,7 +1613,7 @@
     "experience_many": "{{count}} illik təcrübə",
     "experience_other": "{{count}} illik təcrübə",
     "photoUpload": {
-      "dropzone": "Şəkli bura sürüşdürün və ya seçin",
+      "dropzone": "Şəkil əlavə et",
       "formats": "JPG, PNG, WebP · maksimum 12 MB",
       "remove": "{{label}} şəklini sil"
     },
@@ -1827,7 +1831,7 @@
   },
   "discovery": {
     "eyebrow": "Xidmətlər",
-    "title": "Nə axtarırsan?",
+    "title": "Xidmət kateqoriyaları",
     "barber": "Bərbər",
     "beauty": "Gözəllik salonu",
     "nails": "Dırnaq",

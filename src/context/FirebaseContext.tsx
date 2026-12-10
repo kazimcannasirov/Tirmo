@@ -43,6 +43,7 @@ interface FirebaseContextValue {
   updateProfile: (input: {
     displayName: string;
     phone: string;
+    age?: number;
   }) => Promise<boolean>;
   refreshApprovedSalons: () => Promise<void>;
 }
@@ -219,7 +220,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const handleUpdateProfile = useCallback(
-    async (input: { displayName: string; phone: string }): Promise<boolean> => {
+    async (input: { displayName: string; phone: string; age?: number }): Promise<boolean> => {
       if (!user) return false;
       setProfileError(null);
       try {

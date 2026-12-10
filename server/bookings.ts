@@ -1,3 +1,4 @@
+import {prepareCustomerPenalty} from './reputation';
 import { hasOwnerRole } from './ownerAuthorization';
 import { requireSalonAccess } from './subscriptions';
 import { addDaysToIsoDate, getBakuClock } from '../src/utils/availability';
@@ -122,8 +123,12 @@ export async function updateBookingStatus(db: BookingDatabase, uid: string, d: a
       for (const bucket of computeBucketRange(start, end).bucketIndices) refs.push(buildSlotLockId(String(b.salonId), String(b.staffId), String(b.appointmentDate), bucket));
     }
     const locks = await Promise.all(refs.map(ref => tx.get('slotLocks', ref)));
+    const applyPenalty = customer && d.status === 'cancelled'
+      ? await prepareCustomerPenalty(tx, uid, 0.2)
+      : null;
     tx.update('bookings', d.bookingId, { status: d.status, updatedAt: SERVER_TIME, notificationEvents:appendBookingEvent(b,d.status,uid) });
     locks.forEach((lock, i) => { if (lock.exists && lock.data!.bookingId === d.bookingId) tx.delete('slotLocks', refs[i]); });
+    applyPenalty?.();
   });
   return { success: true };
 }

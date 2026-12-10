@@ -4,7 +4,7 @@ import { auth } from '../firebase';
 export class BookingApiError extends Error {
   constructor(message: string, public code: string, public details?: { bookingCode?: string }) { super(message); }
 }
-export async function callBookingApi<T>(route: 'create' | 'status' | 'reschedule' | 'reschedule-options' | 'manual-create' | 'manual-options' | 'salon-approval' | 'salon-access' | 'salon-trial' | 'payment-create' | 'payment-check' | 'waitlist', data: unknown): Promise<T> {
+export async function callBookingApi<T>(route: 'create' | 'status' | 'reschedule' | 'reschedule-options' | 'manual-create' | 'manual-options' | 'salon-approval' | 'salon-access' | 'salon-trial' | 'payment-create' | 'payment-check' | 'waitlist' | 'customer-rating' | 'salon-review', data: unknown): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new BookingApiError(tx("booking.m9f3a3be8fb"),'booking/unauthenticated');
   const token = await user.getIdToken();

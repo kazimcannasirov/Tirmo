@@ -1,3 +1,4 @@
+import {displayDate} from '../utils/displayDate';
 import {isOwnerPlan} from '../utils/subscriptionPolicy';
 import { DATA } from "../i18n/dataValues";
 import { tx } from "../i18n/core";
@@ -14,6 +15,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  Timestamp,
   setDoc,
   updateDoc,
   where,
@@ -88,6 +90,8 @@ export function mapFirestoreDocToSalon(
         id: String(member.id ?? `staff-${idx + 1}`),
         salonId: id,
         fullName: String(member.fullName ?? ''),
+        bio: typeof member.bio==='string'?member.bio.trim().slice(0,600):undefined,
+        qualifiedServiceIds: Array.isArray(member.qualifiedServiceIds)?member.qualifiedServiceIds.filter((id):id is string=>typeof id==='string'):undefined,
         role: String(member.role ?? ''),
         experienceYears: Number(member.experienceYears ?? 1),
         rating: typeof member.rating === 'number' ? member.rating : 5.0,
@@ -261,7 +265,8 @@ export async function registerSalonInFirestore(
  */
 export async function updateOwnerSalonInFirestore(
   salonId: string,
-  input: SalonEditInput
+  input: SalonEditInput,
+  {preserveSchedule = false}: {preserveSchedule?:boolean} = {}
 ): Promise<void> {
   const user = auth.currentUser;
   if (!user) {
@@ -270,7 +275,8 @@ export async function updateOwnerSalonInFirestore(
 
   const cleanId = sanitizeId(salonId);
   const path = `salons/${cleanId}`;
-  const payload = buildOwnerSalonUpdatePayload(input, cleanId);
+  const {services,workingHours,startingPriceAzn,todayHours,...details} = buildOwnerSalonUpdatePayload(input, cleanId);
+  const payload = preserveSchedule ? details : {...details,services,workingHours,startingPriceAzn,todayHours};
 
   try {
     await updateDoc(doc(db, 'salons', cleanId), {
@@ -372,6 +378,8 @@ function mapBookingDoc(data: Record<string, unknown>, id: string): BookingRecord
     createdByUid: typeof data.createdByUid === 'string' ? data.createdByUid : undefined,
     notificationEvents: normalizeBookingEvents(data.notificationEvents),
     cancellationNoticeHours: data.cancellationNoticeHours as number | undefined,
+    customerRating: typeof data.customerRating==='number'?data.customerRating:undefined,
+    salonReviewed: data.salonReviewed===true,
     rescheduleVersion: Number(data.rescheduleVersion ?? 0),
     createdAtIso: createdTs?.toDate ? createdTs.toDate().toISOString() : undefined,
   };
@@ -595,7 +603,9 @@ export function subscribeToSalonReviews(
           authorUid: String(data.authorUid ?? ''),
           authorName: String(data.authorName ?? ''),
           serviceName: String(data.serviceName ?? ''),
-          dateLabel: String(data.dateLabel ?? ''),
+          dateLabel: data.createdAt instanceof Timestamp
+            ? displayDate(data.createdAt.toDate(), 'az', {year:'numeric'})
+            : String(data.dateLabel ?? ''),
           rating: Number(data.rating ?? 5),
           comment: String(data.comment ?? ''),
         };
@@ -608,33 +618,6 @@ export function subscribeToSalonReviews(
   );
 }
 
-export async function addSalonReviewInFirestore(
-  salon: Salon,
-  input: { serviceName: string; rating: number; comment: string },
-  user: User
-): Promise<void> {
-  if (salon.isDemo || salon.approvalStatus !== 'approved') {
-    throw new Error(tx("salon.mc2e01a1d32"));
-  }
-
-  const reviewId = sanitizeId(`rev-${Date.now().toString(36)}`);
-  const path = `salons/${salon.id}/reviews/${reviewId}`;
-  const now = new Date();
-  const dateLabel = `${now.getDate()} noyabr ${now.getFullYear()}`;
-
-  try {
-    await setDoc(doc(db, 'salons', salon.id, 'reviews', reviewId), {
-      id: reviewId,
-      salonId: sanitizeId(salon.id),
-      authorUid: sanitizeId(user.uid),
-      authorName: clampText(user.displayName || DATA.d268a147dd0, 80),
-      serviceName: clampText(input.serviceName || DATA.d82c36860a3, 120),
-      dateLabel: clampText(dateLabel, 40),
-      rating: Math.max(1, Math.min(5, Math.round(input.rating))),
-      comment: clampText(input.comment, 600),
-      createdAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+export async function addSalonReviewInFirestore(bookingId:string, rating:number, comment:string):Promise<void> {
+  await callBookingApi('salon-review',{bookingId,rating,comment});
 }

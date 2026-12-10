@@ -1,3 +1,8 @@
+import {StaffProfileLinks} from './StaffProfilePage';
+import {CustomerScore,RatingStars,ScoreBadge} from './RatingControls';
+import {ShareSheet} from './ShareSheet';
+import {canShareSalon,salonShareUrl} from '../utils/salonSharing';
+import {reputationScore} from '../utils/reputation';
 import {SalonFavoriteButton} from './SalonFavoriteButton';
 import {SalonPhotoCarousel,SalonPhotoGallery} from './SalonPhotoGallery';
 import {BookingWaitlist} from './BookingWaitlist';
@@ -44,6 +49,7 @@ import {
   fetchRealBookingsForAvailability,
   fetchSlotLocksByGetDocs,
   subscribeToSalonReviews,
+  subscribeToCustomerBookings,
   type AvailabilityBookingScope,
 } from '../services/salonService';
 import type {
@@ -54,6 +60,7 @@ import type {
   SlotLockRecord,
 } from '../types/salon';
 import {
+  bookingCalendarEndDate,
   buildAvailabilityCalendarDays,
   calculateDynamicAvailabilityForDate,
   formatIsoDateAz,
@@ -85,6 +92,7 @@ interface SalonProfilePageProps {
   salon: Salon;
   repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'>;
   initialDateIso?: string;
+  initialStaffId?: string;
   approvedSalons: Salon[];
   onSelectSalon: (slug: string) => void;
   onBackToDirectory: () => void;
@@ -95,6 +103,7 @@ export function SalonProfilePage({
   salon,
   repeat,
   initialDateIso,
+  initialStaffId,
   approvedSalons,
   onSelectSalon,
   onBackToDirectory,
@@ -110,6 +119,7 @@ export function SalonProfilePage({
     customerProfile,
     isAdmin,
     signIn,
+    refreshApprovedSalons,
   } = useFirebase();
 
   const isApprovedReal = !salon.isDemo && salon.approvalStatus === 'approved';
@@ -120,10 +130,13 @@ export function SalonProfilePage({
 
   const {photos: salonPhotos,ready:photosReady} = useSalonPhotos(salon.id,true,!salon.isDemo);
   const [galleryIndex, setGalleryIndex] = useState<number|null>(null);
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
-    repeat ? activeServices.filter(service=>repeat.serviceIds.includes(service.id)).map(service=>service.id)
-      : activeServices[0] ? [activeServices[0].id] : []
-  );
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() => {
+    if (repeat) return activeServices.filter(service=>repeat.serviceIds.includes(service.id)).map(service=>service.id);
+    const service = initialStaffId
+      ? activeServices.find(candidate=>getQualifiedStaffForServices(salon,[candidate]).some(staff=>staff.id===initialStaffId))
+      : activeServices[0];
+    return service ? [service.id] : [];
+  });
 
   const selectedServices = useMemo(
     () => getSelectedServices(activeServices, selectedServiceIds),
@@ -135,8 +148,25 @@ export function SalonProfilePage({
   );
 
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
-    () => repeat ? qualifiedStaff.find(member=>member.id===repeat.staffId)?.id??null : qualifiedStaff[0]?.id??null
+    () => repeat ? qualifiedStaff.find(member=>member.id===repeat.staffId)?.id??null
+      : qualifiedStaff.find(member=>member.id===initialStaffId)?.id??qualifiedStaff[0]?.id??null
   );
+
+  // Let the route reset finish before moving to the preselected specialist's calendar.
+  const [openStaffCalendar,setOpenStaffCalendar] = useState(Boolean(initialStaffId&&initialStaffId===selectedStaffId));
+  useEffect(()=>{
+    if(!openStaffCalendar)return;
+    let scrollFrame=0;
+    const frame=requestAnimationFrame(()=>{
+      scrollFrame=requestAnimationFrame(()=>{
+        const target=document.getElementById('availability-heading');
+        scrollElementTo(target,false);
+        target?.focus({preventScroll:true});
+        setOpenStaffCalendar(false);
+      });
+    });
+    return ()=>{cancelAnimationFrame(frame);cancelAnimationFrame(scrollFrame);};
+  },[openStaffCalendar]);
 
   // Keep selectedStaffId valid if service selection changes qualified staff list
   useEffect(() => {
@@ -158,7 +188,8 @@ export function SalonProfilePage({
   }, []);
 
   const [selectedDateIso, setSelectedDateIso] = useState<string>(
-    () => initialDateIso&&initialDateIso>=bakuClock.dateIso?initialDateIso:bakuClock.dateIso
+    () => initialDateIso && /^\d{4}-\d{2}-\d{2}$/.test(initialDateIso) && initialDateIso >= bakuClock.dateIso
+      && initialDateIso <= bookingCalendarEndDate(bakuClock.dateIso) ? initialDateIso : bakuClock.dateIso
   );
   const [selectedSlot, setSelectedSlot] = useState<AvailableTimeSlot | null>(
     null
@@ -311,6 +342,17 @@ export function SalonProfilePage({
   const [reviewComment, setReviewComment] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState(false);
+  const [reviewBookings,setReviewBookings] = useState<{uid:string;rows:BookingRecord[]}>();
+  useEffect(()=>{
+    if (!user || !isApprovedReal || user.uid===salon.ownerUid) return;
+    return subscribeToCustomerBookings(user.uid,rows=>setReviewBookings({uid:user.uid,rows}),
+      ()=>setReviewBookings({uid:user.uid,rows:[]}));
+  },[user,isApprovedReal,salon.ownerUid]);
+  const reviewBooking = reviewBookings && reviewBookings.uid===user?.uid
+    ? reviewBookings.rows.find(row=>row.salonId===salon.id&&row.status==='completed'&&!row.salonReviewed
+        &&!liveReviews.some(review=>review.id===row.id))
+    : undefined;
 
   useEffect(() => {
     if (!isApprovedReal) {
@@ -487,33 +529,32 @@ export function SalonProfilePage({
 
   const handleReviewSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!user || !isApprovedReal || reviewComment.trim().length < 3) return;
+    if (!user || !reviewBooking || reviewSubmitting || reviewComment.trim().length < 3) return;
+    setReviewError(false);
     setReviewSubmitting(true);
     try {
-      await addSalonReviewInFirestore(
-        salon,
-        {
-          serviceName: selectedServices[0]?.name ?? salon.categoryLabel,
-          rating: reviewRating,
-          comment: reviewComment,
-        },
-        user
-      );
+      await addSalonReviewInFirestore(reviewBooking.id,reviewRating,reviewComment);
+      void refreshApprovedSalons();
       setReviewComment('');
       setReviewRating(5);
+    } catch {
+      setReviewError(true);
     } finally {
       setReviewSubmitting(false);
     }
   };
 
+  const salonScore = reputationScore(salon.reviewCount>0 ? salon.rating : undefined);
+  const shareUrl = canShareSalon(salon) ? salonShareUrl(window.location.href,salon.slug) : null;
   const selectedDateFormatted = formatIsoDateAz(selectedDateIso);
 
   if(confirmedBooking)return <BookingResultCard key={confirmedBooking.id} initialBooking={confirmedBooking}
     salon={salon} customerUid={user?.uid} onBookings={onNavigate?()=>onNavigate({name:'customerProfile',tab:'bookings'}):undefined}
     onReturn={()=>setConfirmedBooking(null)}/>;
   return <div className="sk-page sk-salon-page" data-mobile-booking={selectedSlot&&selectedServices.length>0?'true':undefined}><Button variant="ghost" iconLeft={ArrowLeft} onClick={onBackToDirectory}>{tx('nav.m89034ad216')}</Button>
-  <header className={`sk-salon-header${activeImage ? "" : " sk-salon-header-text-only"}`}>{activeImage&&<SalonPhotoCarousel key={JSON.stringify(gallery)} images={gallery} salonName={salon.name} onOpen={setGalleryIndex}/>}<div className="sk-salon-introduction"><div><h1>{salon.name}</h1>{isApprovedReal&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<span className={'sk-status '+(isApprovedReal?'confirmed':'pending')}>{tx(isApprovedReal?'salon.mb6a53e5068':salon.isDemo?'salon.mf9e3acee59':'salon.m3a8fe77896')}</span></div><p><MapPin size={16}/>{salon.district} · {salon.address}</p><p><Star size={16}/>{salon.reviewCount+liveReviews.length>0?formatNumber(salon.rating,{maximumFractionDigits:1}):tx('salon.m5f2b1c3edd')} · {salon.categories.map(salonCategoryLabel).join(' · ')}</p><p><Clock size={16}/>{salon.todayHours}</p><a href={'tel:'+salon.phone.replace(/[^+\d]/g,'')}><Phone size={16}/>{salon.phone}</a>{!activeImage&&photosReady&&<p>{tx('salonPhotoMissing')}</p>}</div></header>
+  <header className={`sk-salon-header${activeImage ? "" : " sk-salon-header-text-only"}`}>{activeImage&&<SalonPhotoCarousel key={JSON.stringify(gallery)} images={gallery} salonName={salon.name} onOpen={setGalleryIndex}/>}<div className="sk-salon-introduction"><div><h1>{salon.name}</h1>{isApprovedReal&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<span className={'sk-status '+(isApprovedReal?'confirmed':'pending')}>{tx(isApprovedReal?'salon.mb6a53e5068':salon.isDemo?'salon.mf9e3acee59':'salon.m3a8fe77896')}</span></div><p><MapPin size={16}/>{salon.district} · {salon.address}</p><p><Star size={16}/>{isApprovedReal?<ScoreBadge score={salonScore}/>:formatNumber(salon.rating,{maximumFractionDigits:1})} · {salon.categories.map(salonCategoryLabel).join(' · ')}</p><p><Clock size={16}/>{salon.todayHours}</p><a href={'tel:'+salon.phone.replace(/[^+\d]/g,'')}><Phone size={16}/>{salon.phone}</a>{shareUrl&&<div className="tirmo-salon-share"><ShareSheet url={shareUrl} title={salon.name}/></div>}{!activeImage&&photosReady&&<p>{tx('salonPhotoMissing')}</p>}</div></header>
   {galleryIndex!==null&&gallery.length>0&&<SalonPhotoGallery images={gallery} salonName={salon.name} initialIndex={Math.min(galleryIndex,gallery.length-1)} onClose={()=>setGalleryIndex(null)}/>}
+  {isApprovedReal&&<StaffProfileLinks salon={salon} photos={salonPhotos}/>}
   {repeat&&<p className="sk-white-panel">{tx('bookingExtras.repeatHint')}</p>}
   <nav className="sk-booking-steps" aria-label={tx('design.bookingSteps')}>{[['services-heading','sketch.service'],['staff-heading','sketch.specialist'],['availability-heading','sketch.time'],['randevu-formasi','design.confirmStep']].map(([id,key],index)=><button type="button" key={id} onClick={()=>{const target=document.getElementById(id);scrollElementTo(target,!window.matchMedia('(prefers-reduced-motion: reduce)').matches);target?.focus({preventScroll:true});}}><span aria-hidden="true">{index+1}</span>{tx(key)}</button>)}</nav>
   <div className="sk-booking-columns tirmo-booking-layout"><div className="tirmo-booking-main"><div className="sk-service-staff"><section className="sk-white-panel" aria-labelledby="services-heading"><h2 id="services-heading" tabIndex={-1}>{tx('sketch.selectServices')}</h2>{activeServices.length?activeServices.map(service=><label className="sk-service-choice" key={service.id} data-selected={selectedServiceIds.includes(service.id)}><input type="checkbox" checked={selectedServiceIds.includes(service.id)} onChange={()=>handleToggleService(service.id)}/><span title={serviceDisplayText(service.description)}>{service.name}</span><small>{formatDurationAz(service.durationMinutes)}</small><strong>{formatPriceAzn(service.priceAzn)}</strong></label>):<p>{tx('salon.mc3ba5b2edd')}</p>}</section>
@@ -848,44 +889,37 @@ export function SalonProfilePage({
               >
                 {tx("salon.m03a005210e")}</Reveal>
               <span className="text-sm font-semibold text-[color:var(--sb-ink)] tabular-nums">
-                {salon.rating > 0 ? formatNumber(salon.rating,{minimumFractionDigits:1,maximumFractionDigits:1}) : tx("common.me17ccb1e94")} ·{' '}
-                {salon.reviewCount + liveReviews.length} {" " + tx("salon.m3a3fe22034")}</span>
+                <ScoreBadge score={salonScore}/> ·{' '}
+                {Math.max(salon.reviewCount,liveReviews.length)} {" " + tx("salon.m3a3fe22034")}</span>
             </div>
 
-            {user && isApprovedReal && (
+            {user && isApprovedReal && user.uid!==salon.ownerUid && !reviewBooking && <p className="sk-muted">{tx("reputation.completedOnly")}</p>}
+            {reviewBooking && (
               <form
                 onSubmit={handleReviewSubmit}
                 className="bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] p-4 space-y-3"
               >
-                <div className="flex items-center justify-between gap-4">
+                <div className="tirmo-review-header">
                   <label
                     htmlFor="salon-review-comment"
                     className="text-xs font-semibold text-[color:var(--sb-ink)]"
                   >
                     {tx("salon.me74577c486")}</label>
-                  <select
-                    aria-label={tx("salon.m67850fc1da")}
-                    value={reviewRating}
-                    onChange={(e) => setReviewRating(Number(e.target.value))}
-                    className="h-8 px-2 text-xs bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] tabular-nums"
-                  >
-                    <option value={5}>{tx("salon.m314e4e9946")}</option>
-                    <option value={4}>{tx("salon.mffc158b2ab")}</option>
-                    <option value={3}>{tx("salon.m618b3909c3")}</option>
-                    <option value={2}>{tx("salon.m0aad65d5c4")}</option>
-                    <option value={1}>{tx("salon.mcec7f99ed4")}</option>
-                  </select>
+                  <RatingStars value={reviewRating} onChange={setReviewRating} disabled={reviewSubmitting}/>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
+                <div className="tirmo-review-fields">
+                  <textarea
                     id="salon-review-comment"
-                    type="text"
+                    rows={3}
+                    maxLength={600}
+                    required
+                    disabled={reviewSubmitting}
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
                     placeholder={tx("salon.maa8fb67930")}
-                    className="flex-1 h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px]"
+                    className="tirmo-review-comment"
                   />
-                  <Button variant="primary" size="lg" fullWidth loading={isBookingSubmitting}
+                  <Button variant="primary" size="lg" loading={reviewSubmitting}
                     type="submit"
                     disabled={
                       reviewSubmitting || reviewComment.trim().length < 3
@@ -895,6 +929,7 @@ export function SalonProfilePage({
                     {reviewSubmitting ? tx("salon.me1bb274f2e") : tx("salon.mffc74af99a")}
                   </Button>
                 </div>
+                {reviewError&&<p className="sk-alert" role="alert">{tx("salon.reviewSubmitError")}</p>}
               </form>
             )}
 
@@ -916,17 +951,9 @@ export function SalonProfilePage({
                         <p className="text-xs text-[color:var(--sb-muted)]">
                           {review.serviceName} · {formatLegacyDateLabel(review.dateLabel)}
                         </p>
+                        {review.authorUid&&<span className="tirmo-review-author-score">{tx('reputation.customerScore')} <CustomerScore uid={review.authorUid}/></span>}
                       </div>
-                      <div
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--sb-ink)] tabular-nums"
-                        aria-label={tx("salon.m5ca0c0bcf9", {v0:review.rating})}
-                      >
-                        <Star
-                          className="w-3.5 h-3.5 fill-[#AD8B60] text-[color:var(--sb-accent)]"
-                          aria-hidden="true"
-                        />
-                        <span>{formatNumber(review.rating,{minimumFractionDigits:1,maximumFractionDigits:1})}</span>
-                      </div>
+                      <ScoreBadge score={review.rating}/>
                     </div>
                     <p className="text-sm text-[color:var(--sb-muted)] leading-relaxed">
                       “{review.comment}”
