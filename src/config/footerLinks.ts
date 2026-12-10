@@ -2,6 +2,7 @@
 export const FOOTER_LINKS = {
  email: '',
  phone: '',
+ whatsapp: 'https://wa.me/994103351799',
  instagram: '',
  facebook: '',
  terms: '',

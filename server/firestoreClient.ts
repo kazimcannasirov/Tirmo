@@ -53,7 +53,7 @@ export class BookingDatabase {
 export class BookingTransaction {
   private readonly reads = new Map<string, Snapshot>();
   private readonly pending = new Map<string, Promise<Snapshot>>();
-  private days = new Map<string, { ref: DocumentReference; salonId: string; appointmentDate: string }>();
+  private days = new Map<string, { ref: DocumentReference; salonId: string; appointmentDate: string; cancellations?: Array<{id:string;start:number}> }>();
   private writes = false;
   constructor(private db: Firestore, private native: Transaction, private metadataOnly = false) {}
   async get(collectionName: string, id: string): Promise<Snapshot> {
@@ -69,12 +69,21 @@ export class BookingTransaction {
     }
     return promise;
   }
-  async lockDay(salonId: string, appointmentDate: string) {
+  async getBookingDay(salonId:string,appointmentDate:string) {
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(salonId) || !/^\d{4}-\d{2}-\d{2}$/.test(appointmentDate)) throw new ApiError('failed-precondition','Randevunun salon və tarix məlumatları yoxlanmalıdır.');
-    const id = createHash('sha256').update(salonId+':'+appointmentDate).digest('hex');
-    if (this.days.has(id)) return;
-    await this.get('bookingDays',id);
-    this.days.set(id, { ref: doc(this.db,'bookingDays',id), salonId, appointmentDate });
+    const id=createHash('sha256').update(salonId+':'+appointmentDate).digest('hex');
+    return {id,snapshot:await this.get('bookingDays',id)};
+  }
+  async lockDay(salonId: string, appointmentDate: string) {
+    const {id}=await this.getBookingDay(salonId,appointmentDate);
+    if (!this.days.has(id))this.days.set(id,{ref:doc(this.db,'bookingDays',id),salonId,appointmentDate});
+  }
+  async markBookingCancelled(salonId:string,appointmentDate:string,bookingId:string,start:number) {
+    const day=[...this.days.values()].find(item=>item.salonId===salonId&&item.appointmentDate===appointmentDate);
+    if(!day)throw Error('Day guard must be read before marking a cancellation');
+    const {snapshot}=await this.getBookingDay(salonId,appointmentDate);
+    const previous=Array.isArray(snapshot.data?.cancellations)?snapshot.data.cancellations:[];
+    day.cancellations=[...previous.slice(-11),{id:bookingId,start}];
   }
   async queryBookings(salonId: string, appointmentDate: string): Promise<DocData[]> {
     if (![...this.days.values()].some(day => day.salonId === salonId && day.appointmentDate === appointmentDate) || this.writes) throw Error('Day guard must be read before legacy query');
@@ -84,6 +93,10 @@ export class BookingTransaction {
     // including this query. Thus legacy appointments require no data migration.
     const q = query(collection(this.db,'bookings'),where('salonId','==',salonId),where('appointmentDate','==',appointmentDate));
     return (await getDocs(q)).docs.map(d => ({...d.data(),id:d.id}));
+  }
+  async querySlotLockIds(salonId: string, dateIso: string): Promise<string[]> {
+    const q = query(collection(this.db,'slotLocks'),where('salonId','==',salonId),where('dateIso','==',dateIso));
+    return (await getDocs(q)).docs.map(snapshot=>snapshot.id);
   }
   private values(data: DocData) {
     return Object.fromEntries(Object.entries(data).map(([k,v]) => [k,v===SERVER_TIME ? serverTimestamp() : v]));
@@ -103,11 +116,11 @@ export class BookingTransaction {
   }
   private writeReady(collectionName: string) {
     if (this.metadataOnly) {
-      if (!['salons','salonSubscriptions','trialIdentities','subscriptionPayments','paymentOrders','users'].includes(collectionName)) throw Error('Metadata transaction cannot write bookings');
+      if (!['salons','salonSubscriptions','trialIdentities','subscriptionPayments','paymentOrders','users','bookingWaitlists'].includes(collectionName)) throw Error('Metadata transaction cannot write bookings');
     } else if (!this.days.size) throw Error('Day guard is required for every booking mutation');
     this.writes=true;
   }
   finish() {
-    if (this.writes) for (const day of this.days.values()) this.native.set(day.ref,{ salonId:day.salonId,appointmentDate:day.appointmentDate,updatedAt:serverTimestamp() });
+    if (this.writes) for (const day of this.days.values()) this.native.set(day.ref,{ salonId:day.salonId,appointmentDate:day.appointmentDate,updatedAt:serverTimestamp(),...(day.cancellations?{cancellations:day.cancellations}:{}) },{merge:true});
   }
 }

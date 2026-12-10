@@ -3,7 +3,7 @@ import {auth} from '../firebase';
 import {Button} from './ui/Button.jsx';
 import {CategoryChoices} from './CategoryChoices';
 import {OwnerPlanPicker} from './OwnerPlanPicker';
-import {isOwnerPlan} from '../utils/subscriptionPolicy';
+import {isOwnerPlan,type OwnerPlan} from '../utils/subscriptionPolicy';
 import {CITY_OPTIONS} from '../utils/salonRegistration';
 import {BRAND_STORAGE_PREFIX} from '../config/brand';
 import {tx,systemText} from '../i18n/core';
@@ -16,14 +16,14 @@ function initial(owner:boolean):EmailRegistrationInput{
  try{const raw=sessionStorage.getItem(storageKey());if(raw){const saved=JSON.parse(raw);if(saved.owner===owner&&saved.uid===auth.currentUser?.uid)return {...blank,...saved.input,password:''};}}catch{/* Optional draft storage. */}return blank;
 }
 export function storedRegistrationOwner(){try{return JSON.parse(sessionStorage.getItem(storageKey())??'{}').owner===true;}catch{return false;}}
-export function EmailRegistrationForm({owner,onDone,onCancel,onBusyChange}:{owner:boolean;onDone:()=>void;onCancel:()=>void;onBusyChange:(busy:boolean)=>void}){
- const [input,setInput]=useState(()=>initial(owner));const [categoryStage,setCategoryStage]=useState(false);const [created,setCreated]=useState(Boolean(auth.currentUser));const [busy,setBusy]=useState(false);const guard=useRef(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
+export function EmailRegistrationForm({owner,initialPlan,onDone,onCancel,onBusyChange}:{owner:boolean;initialPlan?:OwnerPlan;onDone:(input:EmailRegistrationInput)=>void;onCancel:()=>void;onBusyChange:(busy:boolean)=>void}){
+ const [input,setInput]=useState(()=>{const saved=initial(owner);return {...saved,requestedPlan:saved.requestedPlan??initialPlan};});const [categoryStage,setCategoryStage]=useState(false);const [created,setCreated]=useState(Boolean(auth.currentUser));const [busy,setBusy]=useState(false);const guard=useRef(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
  useEffect(()=>{onBusyChange(busy);return()=>onBusyChange(false);},[busy,onBusyChange]);
  const save=(values:EmailRegistrationInput)=>{try{if(auth.currentUser)sessionStorage.setItem(storageKey(),JSON.stringify({uid:auth.currentUser.uid,owner,input:{...values,password:''}}));}catch{/* Verification remains available without storage. */}};
  const set=(key:keyof EmailRegistrationInput,value:string)=>{setInput(previous=>{const next={...previous,[key]:value};if(created)save(next);return next;});};
  async function submit(event:FormEvent){event.preventDefault();if(guard.current)return;if(owner&&!created&&!categoryStage){const firstCheck=validateEmailRegistration({...input,categories:input.categories.length?input.categories:['barber']},true);if(firstCheck){setError(firstCheck);return;}setError('');setCategoryStage(true);return;}const invalid=validateEmailRegistration(created?{...input,password:'verified-account'}:input,owner);if(invalid){setError(invalid);return;}guard.current=true;setBusy(true);setError('');setNotice('');
  try{if(!created){await createEmailAccount(input,owner);setCreated(true);save(input);setInput(previous=>({...previous,password:''}));await sendAccountVerification();setNotice(tx('emailAccount.verificationSent'));}
- else{await completeEmailRegistration(input,owner);try{sessionStorage.removeItem(storageKey());}catch{/* Optional draft. */}onDone();}}
+ else{await completeEmailRegistration(input,owner);try{sessionStorage.removeItem(storageKey());}catch{/* Optional draft. */}onDone(input);}}
  catch(e){setError(e instanceof Error&&!('code'in e)?e.message:emailAccountError(e));}finally{guard.current=false;setBusy(false);}}
  async function resend(){if(guard.current)return;guard.current=true;setBusy(true);setError('');try{await sendAccountVerification();setNotice(tx('emailAccount.verificationSent'));}catch(e){setError(emailAccountError(e));}finally{guard.current=false;setBusy(false);}}
  const field=(key:keyof EmailRegistrationInput,type='text',maxLength=160)=><label className="sb-email-field" key={key}><span>{tx('emailAccount.'+key)}</span><input name={key} type={type} required maxLength={maxLength} value={String(input[key])} readOnly={created&&key==='email'} autoComplete={key==='displayName'?'name':key==='email'?'email':key==='phone'?'tel':key==='password'?'new-password':'off'} minLength={key==='password'?8:undefined} onChange={event=>set(key,event.target.value)}/></label>;

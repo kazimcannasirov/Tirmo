@@ -54,3 +54,61 @@ html[lang] .sb-app-shell .sb-category-tab:active{transform:scale(.98);}
 @media(prefers-reduced-motion:reduce){html[lang] .sb-app-shell .sb-ui-button:active{transform:none!important;}}
 
 html[lang] .sb-app-shell .sb-ui-button:focus-visible{outline-color:var(--ink);}
+
+.sb-flip-label {
+  display: inline-grid;
+  min-width: 0;
+  overflow: hidden;
+  perspective: 170px;
+}
+
+.sb-flip-face {
+  grid-area: 1 / 1;
+  display: block;
+  backface-visibility: hidden;
+  transition: transform .28s cubic-bezier(.22,1,.36,1), opacity .18s ease;
+}
+
+.sb-flip-back {
+  opacity: 0;
+  transform: translateY(-90%) rotateX(65deg);
+  pointer-events: none;
+}
+
+.sb-ui-button[data-flip]:not(:disabled,[aria-disabled=true],[aria-busy=true]) {
+  --sb-flip-pressed-scale: .97;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-ui-button[data-flip]:not(:disabled,[aria-disabled=true],[aria-busy=true]):focus-visible .sb-flip-front {
+    opacity: 0;
+    transform: translateY(90%) rotateX(-65deg);
+  }
+
+  .sb-ui-button[data-flip]:not(:disabled,[aria-disabled=true],[aria-busy=true]):focus-visible .sb-flip-back {
+    opacity: 1;
+    transform: none;
+  }
+
+  .sb-ui-button[data-flip]:not(:disabled,[aria-disabled=true],[aria-busy=true]):active .sb-flip-label {
+    scale: var(--sb-flip-pressed-scale);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sb-ui-button[data-flip]:not(:disabled,[aria-disabled=true],[aria-busy=true]):hover .sb-flip-front {
+      opacity: 0;
+      transform: translateY(90%) rotateX(-65deg);
+    }
+
+    .sb-ui-button[data-flip]:not(:disabled,[aria-disabled=true],[aria-busy=true]):hover .sb-flip-back {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-flip-face {
+    transition: none;
+  }
+}

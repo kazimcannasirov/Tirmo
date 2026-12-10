@@ -132,8 +132,10 @@ export function mapFirebaseAuthErrorAz(error: unknown): string {
 export function parseHashToAppView(hash: string): AppView {
   const normalized = hash.trim();
   if (normalized === '#ui-kit') return {name:'uiKit'};
+  if (normalized === '#favorilerim') return {name:'favorites'};
   if (normalized === '#salonlar') return { name: 'directory' };
   if (normalized === '#salon-qeydiyyati') return { name: 'registerSalon' };
+  if (normalized === '#sahib-xosgeldin') return {name:'ownerWelcome'};
   if (normalized === '#sahib-paneli') return {name:'ownerDashboard'};
   if (normalized === '#salonlarim') return { name: 'mySalons' };
   if (normalized === '#admin') return { name: 'admin' };
@@ -144,9 +146,11 @@ export function parseHashToAppView(hash: string): AppView {
   }
   if (normalized === '#haqqimizda') return { name: 'about' };
   if (normalized.startsWith('#salon/')) {
-    const slug = decodeURIComponent(normalized.slice('#salon/'.length)).trim();
-    if (slug.length > 0) {
-      return { name: 'profile', salonSlug: slug };
+    try {
+      const slug = decodeURIComponent(normalized.slice('#salon/'.length)).trim();
+      if (slug.length > 0) return { name: 'profile', salonSlug: slug };
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
     }
   }
   return { name: 'home' };
@@ -156,12 +160,16 @@ export function appViewToHash(view: AppView): string {
   switch (view.name) {
     case 'home':
       return '#ana-sehife';
+    case 'favorites':
+      return '#favorilerim';
     case 'directory':
       return '#salonlar';
     case 'profile':
       return `#salon/${encodeURIComponent(view.salonSlug)}`;
     case 'registerSalon':
       return '#salon-qeydiyyati';
+    case 'ownerWelcome':
+      return '#sahib-xosgeldin';
     case 'ownerDashboard':
       return '#sahib-paneli';
     case 'mySalons':

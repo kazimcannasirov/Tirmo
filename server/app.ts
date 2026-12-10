@@ -1,3 +1,4 @@
+import {updateWaitlist} from './waitlists';
 import { createChatHandler } from './chat/route';
 import { EpointGateway } from './epoint';
 import { createCheckout, checkCheckout, processEpointCallback } from './payments';
@@ -5,12 +6,21 @@ import { approveSalon, salonAccessInfo, startSalonTrial } from './subscriptions'
 import { BookingDatabase } from './firestoreClient';
 import express from 'express';
 import { ApiError, BackendIdentity, RestError, type BackendConfig } from './firebaseRest';
-import { createBooking, updateBookingStatus, rescheduleBooking, rescheduleOptions, createManualBooking, manualBookingOptions } from './bookings';
+import { createBooking, updateBookingStatus, rescheduleBooking, rescheduleOptions, createManualBooking, manualBookingOptions, publicNextAvailability } from './bookings';
 export function createApi(config: BackendConfig, gateway = new EpointGateway()) {
   const app = express();
   const identity = new BackendIdentity(config);
   const db = new BookingDatabase(identity);
   app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    });
+    next();
+  });
+
   app.use('/api', express.json({ limit: '16kb', strict: true }));
   app.post('/api/billing/epoint/callback',express.urlencoded({extended:false,limit:'32kb'}),async(req,res)=>{
     res.set('Cache-Control','no-store');
@@ -18,7 +28,7 @@ export function createApi(config: BackendConfig, gateway = new EpointGateway()) 
     catch(e){res.status(e instanceof ApiError?e.status:503).json({error:e instanceof ApiError?e.code:'unavailable'});}
   });
   app.get('/api/health', (_req,res) => { res.json({ status: 'ok', bookingConfigured: identity.configured() }); });
-  for (const [route,handler] of [['create',createBooking],['status',updateBookingStatus],['reschedule',rescheduleBooking],['reschedule-options',rescheduleOptions],['manual-create',createManualBooking],['manual-options',manualBookingOptions],['salon-approval',approveSalon],['salon-access',async(db:BookingDatabase,uid:string,d:any)=>{const info=await salonAccessInfo(db,uid,d);return {...info,paymentConfigured:gateway.configured()};}],['salon-trial',startSalonTrial],['payment-create',(db:BookingDatabase,uid:string,d:any)=>createCheckout(db,gateway,uid,d)],['payment-check',(db:BookingDatabase,uid:string,d:any)=>checkCheckout(db,gateway,uid,d)]] as const) {
+  for (const [route,handler] of [['create',createBooking],['status',updateBookingStatus],['reschedule',rescheduleBooking],['reschedule-options',rescheduleOptions],['manual-create',createManualBooking],['manual-options',manualBookingOptions],['waitlist',updateWaitlist],['salon-approval',approveSalon],['salon-access',async(db:BookingDatabase,uid:string,d:any)=>{const info=await salonAccessInfo(db,uid,d);return {...info,paymentConfigured:gateway.configured()};}],['salon-trial',startSalonTrial],['payment-create',(db:BookingDatabase,uid:string,d:any)=>createCheckout(db,gateway,uid,d)],['payment-check',(db:BookingDatabase,uid:string,d:any)=>checkCheckout(db,gateway,uid,d)]] as const) {
     app.post(`/api/booking/${route}`, async (req,res) => {
       res.set('Cache-Control','no-store');
       try {
@@ -34,6 +44,14 @@ export function createApi(config: BackendConfig, gateway = new EpointGateway()) 
     });
     app.all(`/api/booking/${route}`, (_req,res) => { res.set('Allow','POST').status(405).json({ error: { status:'method-not-allowed',message:'POST tələb olunur.' } }); });
   }
+  app.post('/api/catalog/availability',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try { res.json(await publicNextAvailability(db,req.body)); }
+    catch(error) {
+      const invalid=error instanceof ApiError&&error.code==='invalid-argument';
+      res.status(invalid?400:503).json({error:invalid?'invalid-argument':'unavailable'});
+    }
+  });
   app.post('/api/chat', createChatHandler());
   app.all('/api/chat', (_req,res) => { res.set('Allow','POST').status(405).json({error:{message:'POST tələb olunur.'}}); });
   app.use('/api', (_req,res) => { res.status(404).json({ error: { status:'not-found',message:'API tapılmadı.' } }); });

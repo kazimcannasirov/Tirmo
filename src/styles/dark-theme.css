@@ -1,0 +1,97 @@
+.tirmo-theme-icon {
+  display: inline-flex;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141c17;
+  --bg-soft: #1b271f;
+  --bg-sand: #25352b;
+  --card: #1d2a22;
+  --text: #f4f0e5;
+  --ink: #f4f0e5;
+  --muted: #bac5b9;
+  --text-muted: var(--muted);
+  --line: #405347;
+  --accent: #a9ceb2;
+  --accent-strong: #c6e2cc;
+  --accent-hover: #c6e2cc;
+  --dark-accent-fill: #315a43;
+  --dark-accent-hover: #3b694f;
+  --success: #b3ddba;
+  --success-bg: #294135;
+  --warning: #f3d392;
+  --warning-bg: #423621;
+  --danger: #ffafa4;
+  --error: var(--danger);
+  --danger-bg: #482b2b;
+  --neutral: #c7cec4;
+  --neutral-bg: #303a33;
+  --sb-black: #25392e;
+  --shadow-soft: 0 4px 16px rgb(0 0 0 / .2);
+}
+
+html[data-theme="dark"] .sb-app-shell[data-design="forest"] > .sb-navhero.sb-nav-scrolled {
+  background: color-mix(in srgb,var(--card) 96%,transparent);
+}
+
+html[data-theme="dark"] .sb-app-shell[data-design="forest"] .sb-ui-button[data-variant="primary"]:not([data-surface]) {
+  --btn-bg: var(--dark-accent-fill);
+  --btn-border: var(--dark-accent-fill);
+  --btn-color: #fff;
+  --btn-hover-bg: var(--dark-accent-hover);
+  --btn-hover-border: var(--dark-accent-hover);
+}
+
+html[data-theme="dark"] .sb-app-shell[data-layout="sketch"] :is(
+  .sk-booking-tabs button[aria-pressed="true"],
+  .sk-owner-sidebar nav [aria-current="page"],
+  .sb-customer-desktop-nav button[aria-current="page"],
+  .sk-auth-tabs button[aria-pressed="true"],
+  .sk-finance-overview > section:first-child,
+  .sk-card-book,
+  .owner-plan-card[data-tier="pro"]
+) {
+  background: var(--dark-accent-fill);
+  color: #fff;
+}
+
+html[data-theme="dark"] .sb-app-shell[data-layout="sketch"] .sb-desktop-login > .sb-ui-button:hover,
+html[data-theme="dark"] .sb-app-shell[data-layout="sketch"][data-view="home"] .sb-desktop-login > .sb-ui-button {
+  background: var(--dark-accent-fill);
+  color: #fff;
+  border-color: var(--dark-accent-fill);
+}
+
+html[data-theme="dark"] .sb-app-shell .tirmo-wordmark {
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] .tirmo-logo-mark[data-logo-tone="dark"] {
+  filter: brightness(0) invert(.9);
+}
+
+html[data-theme="dark"] .sb-app-shell :is(input,select,textarea) {
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] .sb-app-shell :is(.bg-white,.bg-white\/90,.bg-white\/95,.bg-white\/80,.sb-navhero-menu) {
+  background-color: var(--card);
+}
+
+html[data-theme="dark"] .sb-app-shell .sb-closing-footer {
+  --footer-bg: #182820;
+  --footer-ink: #f6f3ec;
+  --footer-muted: #c6d2c9;
+}
+
+html[data-theme="dark"] .sb-app-shell[data-design="forest"] :is(
+  .sb-access-preview-days .is-current,
+  .sb-ui-button.sb-directory-chip[aria-pressed="true"],
+  .sb-owner-sidebar nav .sb-ui-button[aria-current="page"],
+  .sb-chat-toggle
+) {
+  background: var(--dark-accent-fill);
+  color: #fff;
+  border-color: var(--dark-accent-fill);
+}

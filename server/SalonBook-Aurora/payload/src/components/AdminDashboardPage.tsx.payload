@@ -1,0 +1,1172 @@
+import { salonCategoryLabel } from '../utils/salonCategories';
+import {useModalScrollLock} from '../hooks/useModalScrollLock';
+import { Reveal } from './Reveal';
+import { CountUp } from './CountUp';
+import { SalonSubscriptionPanel } from './SalonSubscriptionPanel';
+import { SalonBookLogo } from './SalonBookLogo';
+import { ImageWithFallback } from './ImageWithFallback';
+import { BookingApiError } from '../services/bookingApi';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Eye,
+  LayoutDashboard,
+  Lock,
+  MapPin,
+  Phone,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Store,
+  Users,
+  XCircle,
+} from 'lucide-react';
+import { useFirebase } from '../context/FirebaseContext';
+import {
+  fetchUsersOverviewForAdmin,
+  subscribeToAllSalonsForAdmin,
+  updateSalonApprovalStatusAsAdmin,
+} from '../services/adminService';
+import type {
+  AdminDecisionStatus,
+  AppView,
+  Salon,
+  SalonApprovalStatus,
+} from '../types/salon';
+import {
+  canPerformAdminApprovalAction,
+  computeAdminSummaryStats,
+  filterAdminSalons,
+  getAdminDecisionDialogCopy,
+  getPendingSalons,
+  mapUsersToAdminOverview,
+  type AdminRawUserSummaryInput,
+  type AdminTabId,
+} from '../utils/adminDashboard';
+import { APPROVAL_STATUS_META } from '../utils/salonRegistration';
+import { canRunAdminMigrationReadinessCheck } from '../utils/migrationReadiness';
+import { MigrationBackupAndPreviewPanel } from './MigrationBackupAndPreviewPanel';
+import { MigrationReadinessCheckPanel } from './MigrationReadinessCheckPanel';
+
+interface AdminDashboardPageProps {
+  onNavigate: (view: AppView) => void;
+}
+
+const STATUS_BADGE_STYLES: Record<SalonApprovalStatus, string> = {
+  pending: 'bg-[var(--sb-soft)] border-[color:var(--sb-border)] text-[#6B5030]',
+  approved: 'bg-[var(--sb-black)] border-[color:var(--sb-border)] text-[color:var(--sb-on-dark)]',
+  rejected: 'bg-[var(--sb-black)]/10 border-[color:var(--sb-border)] text-[#B3392D]',
+};
+
+export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
+  const {
+    user,
+    authReady,
+    authActionLoading,
+    authError,
+    isAdmin,
+    adminCheckLoading,
+    signIn,
+    refreshApprovedSalons,
+  } = useFirebase();
+
+  const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
+  const [allSalons, setAllSalons] = useState<Salon[]>([]);
+  const [salonsLoading, setSalonsLoading] = useState(false);
+  const [salonsError, setSalonsError] = useState<string | null>(null);
+
+  const [rawUsers, setRawUsers] = useState<AdminRawUserSummaryInput[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | SalonApprovalStatus>(
+    'all'
+  );
+  const [selectedSalonId, setSelectedSalonId] = useState<string | null>(null);
+
+  const [pendingDecision, setPendingDecision] = useState<{
+    salon: Salon;
+    decision: AdminDecisionStatus;
+  } | null>(null);
+  useModalScrollLock(Boolean(pendingDecision));
+  const [startTrial, setStartTrial] = useState(true);
+  const [decisionSubmitting, setDecisionSubmitting] = useState(false);
+  const [decisionFeedback, setDecisionFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const loadUsersOverview = useCallback(async () => {
+    if (!authReady || !user || !isAdmin) return;
+    setUsersLoading(true);
+    setUsersError(null);
+    try {
+      const list = await fetchUsersOverviewForAdmin();
+      setRawUsers(list);
+    } catch {
+      setUsersError(
+        'İstifadəçi siyahısını Cloud Firestore bazasından yükləmək mümkün olmadı.'
+      );
+    } finally {
+      setUsersLoading(false);
+    }
+  }, [authReady, user, isAdmin]);
+
+  useEffect(() => {
+    if (!authReady || !user || !isAdmin) {
+      setAllSalons([]);
+      setRawUsers([]);
+      setSelectedSalonId(null);
+      return;
+    }
+
+    setSalonsLoading(true);
+    setSalonsError(null);
+
+    const unsubscribe = subscribeToAllSalonsForAdmin(
+      (salons) => {
+        setAllSalons(salons);
+        setSalonsError(null);
+        setSalonsLoading(false);
+      },
+      () => {
+        setSalonsError(
+          'Salon müraciətlərini oxumaq mümkün olmadı. Səlahiyyətlərinizi və Firestore qaydalarını yoxlayın.'
+        );
+        setSalonsLoading(false);
+      }
+    );
+
+    void loadUsersOverview();
+
+    return () => {
+      unsubscribe();
+    };
+  }, [authReady, user, isAdmin, loadUsersOverview]);
+
+  const summaryStats = useMemo(
+    () => computeAdminSummaryStats(allSalons, rawUsers.length),
+    [allSalons, rawUsers.length]
+  );
+
+  const pendingSalons = useMemo(
+    () => getPendingSalons(allSalons),
+    [allSalons]
+  );
+
+  const filteredSalons = useMemo(
+    () =>
+      filterAdminSalons(allSalons, {
+        query: searchQuery,
+        status: statusFilter,
+      }),
+    [allSalons, searchQuery, statusFilter]
+  );
+
+  const userOverviewItems = useMemo(
+    () => mapUsersToAdminOverview(rawUsers, allSalons),
+    [rawUsers, allSalons]
+  );
+
+  const selectedSalon = useMemo(
+    () =>
+      selectedSalonId
+        ? allSalons.find((s) => s.id === selectedSalonId) ?? null
+        : null,
+    [allSalons, selectedSalonId]
+  );
+
+  useEffect(() => { setStartTrial(true); }, [pendingDecision?.salon.id, pendingDecision?.decision]);
+
+  const handleConfirmDecision = async () => {
+    if (!pendingDecision) return;
+    const { salon, decision } = pendingDecision;
+    setDecisionSubmitting(true);
+    setDecisionFeedback(null);
+
+    try {
+      await updateSalonApprovalStatusAsAdmin(salon.id, decision, startTrial);
+      const copy = getAdminDecisionDialogCopy(salon.name, decision);
+      setDecisionFeedback({
+        type: 'success',
+        message: copy.successMessage,
+      });
+      setPendingDecision(null);
+      await refreshApprovedSalons();
+    } catch (e) {
+      setDecisionFeedback({
+        type: 'error',
+        message: e instanceof BookingApiError ? e.message : 'Salon statusunu yeniləmək mümkün olmadı. Yenidən cəhd edin.',
+      });
+      setPendingDecision(null);
+    } finally {
+      setDecisionSubmitting(false);
+    }
+  };
+
+  // Gate 1: Loading auth / admin verification
+  if (!authReady || (user && adminCheckLoading)) {
+    return (
+      <div className="sb-quiet-page max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-[96px]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-10 text-center space-y-3"
+        >
+          <SalonBookLogo
+            variant="mark"
+            tone="dark"
+            size="md"
+            decorative
+            className="justify-center"
+          />
+          <p className="text-sm font-semibold text-[color:var(--sb-ink)]">
+            Admin səlahiyyətləri yoxlanılır...
+          </p>
+          
+        </div>
+      </div>
+    );
+  }
+
+  // Gate 2: Unauthenticated visitor — no admin data rendered
+  if (!user) {
+    return (
+      <div className="sb-quiet-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-[84px] lg:py-[120px]">
+        <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 sm:p-10 space-y-6">
+          <div className="w-11 h-11 rounded-[18px] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] flex items-center justify-center">
+            <Lock className="w-5 h-5 text-[color:var(--sb-accent)]" aria-hidden="true" />
+          </div>
+          <div className="space-y-2">
+            
+            <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
+              Super Admin panelinə giriş tələb olunur
+            </Reveal>
+            <p className="sb-copy text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">Bu bölmə yalnız aktiv administratorlar üçündür.</p>
+          </div>
+
+          {authError && (
+            <div
+              role="alert"
+              className="bg-[var(--sb-black)]/8 border border-[color:var(--sb-border)] rounded-[18px] p-3.5 text-xs sm:text-sm font-medium text-[#B3392D]"
+            >
+              {authError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={authActionLoading}
+              onClick={() => void signIn()}
+              className="px-6 py-3 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {authActionLoading ? 'Giriş edilir...' : 'Google ilə daxil ol'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'home' })}
+              className="px-5 py-3 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] rounded-[18px] transition-colors cursor-pointer"
+            >
+              Ana səhifəyə qayıt
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Gate 3: Signed-in non-admin user — deny access, show zero stats/records
+  if (!isAdmin) {
+    return (
+      <div className="sb-quiet-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-[84px] lg:py-[120px]">
+        <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 sm:p-10 space-y-6">
+          <div className="w-11 h-11 rounded-[18px] bg-[var(--sb-black)]/10 border border-[color:var(--sb-border)] flex items-center justify-center">
+            <ShieldAlert
+              className="w-5 h-5 text-[#B3392D]"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-[#B3392D]">
+              İcazə verilmir
+            </p>
+            <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
+              Bu bölməyə giriş səlahiyyətiniz yoxdur
+            </Reveal>
+            <p className="text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">Admin girişini platforma sahibi təyin edir.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'customerProfile' })}
+              className="px-5 py-3 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer"
+            >
+              Profilimə qayıt
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'home' })}
+              className="px-5 py-3 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] rounded-[18px] transition-colors cursor-pointer"
+            >
+              Ana səhifəyə qayıt
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const navItems: Array<{
+    id: AdminTabId;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = [
+    { id: 'overview', label: 'Ümumi baxış', icon: LayoutDashboard },
+    {
+      id: 'pending',
+      label: 'Gözləyən müraciətlər',
+      icon: Clock,
+      badge: summaryStats.pendingSalons,
+    },
+    { id: 'salons', label: 'Salon idarəetməsi', icon: Store },
+    { id: 'users', label: 'İstifadəçilər', icon: Users },
+  ];
+
+  const handleSelectTab = (tab: AdminTabId) => {
+    setActiveTab(tab);
+    setSelectedSalonId(null);
+  };
+
+  const renderSalonReviewScreen = (salon: Salon) => {
+    const status = salon.approvalStatus ?? 'pending';
+    const statusMeta = APPROVAL_STATUS_META[status];
+    const canApprove = canPerformAdminApprovalAction(status, 'approved');
+    const canReject = canPerformAdminApprovalAction(status, 'rejected');
+
+    return (
+      <section
+        aria-label="Salon təfərrüatları və yoxlama"
+        className="space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setSelectedSalonId(null)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span>Siyahıya qayıt</span>
+          </button>
+
+          <span
+            className={`text-xs font-semibold px-3 py-1.5 rounded-sm border ${STATUS_BADGE_STYLES[status]}`}
+          >
+            {statusMeta.label}
+          </span>
+        </div>
+
+        <SalonSubscriptionPanel key={salon.id} salonId={salon.id} admin approved={status === 'approved'} />
+        <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            <div className="lg:col-span-5 bg-[var(--sb-soft)]">
+              <ImageWithFallback
+                loading="lazy"
+                src={salon.coverImage}
+                alt={`${salon.name} üz qabığı`}
+                fallbackTitle={salon.name}
+                className="w-full h-60 lg:h-full object-cover"
+              />
+            </div>
+
+            <div className="lg:col-span-7 p-6 sm:p-8 space-y-5">
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[color:var(--sb-accent)]">
+                  {salon.categories.map(salonCategoryLabel).join(' · ')}{salon.unisex ? ' · Unisex / Ailəvi' : ''}
+                </p>
+                <Reveal as="h2" className="text-2xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-heading">
+                  {salon.name}
+                </Reveal>
+                <p className="text-sm text-[color:var(--sb-muted)]">{salon.tagline}</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm pt-2 border-t border-[color:var(--sb-border)]">
+                <div className="flex items-start gap-2 text-[color:var(--sb-ink)]">
+                  <MapPin
+                    className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {salon.city}, {salon.district} — {salon.address}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2 text-[color:var(--sb-ink)]">
+                  <Phone
+                    className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span className="tabular-nums">{salon.phone}</span>
+                </div>
+                <div className="flex items-start gap-2 text-[color:var(--sb-ink)]">
+                  <Clock
+                    className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>Günlük iş saatı: {salon.todayHours}</span>
+                </div>
+                {salon.instagramHandle && (
+                  <div className="flex items-start gap-2 text-[color:var(--sb-ink)]">
+                    <Building2
+                      className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>Instagram: {salon.instagramHandle}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5 pt-2 border-t border-[color:var(--sb-border)]">
+                <p className="text-xs font-semibold text-[color:var(--sb-accent)]">
+                  Salon haqqında təsvir
+                </p>
+                <p className="text-sm text-[color:var(--sb-ink)] leading-relaxed">
+                  {salon.description}
+                </p>
+              </div>
+
+              {/* Admin Approve / Reject Action Bar */}
+              <div className="pt-4 border-t border-[color:var(--sb-border)] flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={!canApprove || decisionSubmitting}
+                  onClick={() =>
+                    setPendingDecision({ salon, decision: 'approved' })
+                  }
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {canApprove ? 'Salonu təsdiqlə' : 'Artıq təsdiqlənib'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!canReject || decisionSubmitting}
+                  onClick={() =>
+                    setPendingDecision({ salon, decision: 'rejected' })
+                  }
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <XCircle className="w-4 h-4" aria-hidden="true" />
+                  <span>{canReject ? 'Müraciəti rədd et' : 'Artıq rədd edilib'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Services & Working Hours */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-6 space-y-4">
+            <Reveal as="h3" className="text-base font-bold text-[color:var(--sb-ink)] sb-heading-small">
+              Təqdim edilən xidmətlər ({salon.services.length})
+            </Reveal>
+            {salon.services.length === 0 ? (
+              <p className="text-sm text-[color:var(--sb-muted)]">
+                Xidmət siyahısı əlavə edilməyib.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#392B26]/10">
+                {salon.services.map((srv) => (
+                  <div
+                    key={srv.id}
+                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-4"
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-semibold text-[color:var(--sb-ink)]">
+                        {srv.name}{' '}
+                        {srv.isActive === false && (
+                          <span className="text-[11px] font-medium text-[#B3392D]">
+                            (Deaktiv)
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-[color:var(--sb-muted)]">
+                        {srv.category} · {srv.durationMinutes} dəq
+                      </p>
+                      {srv.description && (
+                        <p className="text-xs text-[color:var(--sb-muted)] pt-0.5">
+                          {srv.description}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-sm font-bold text-[color:var(--sb-ink)] tabular-nums shrink-0">
+                      {srv.priceAzn} AZN
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-6 space-y-5">
+            <div className="space-y-4">
+              <Reveal as="h3" className="text-base font-bold text-[color:var(--sb-ink)] sb-heading-small">
+                Həftəlik iş qrafiki
+              </Reveal>
+              <dl className="divide-y divide-[#392B26]/10 text-xs sm:text-sm">
+                {salon.workingHours.map((day) => (
+                  <div
+                    key={day.dayLabel}
+                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                  >
+                    <dt className="font-medium text-[color:var(--sb-ink)]">{day.dayLabel}</dt>
+                    <dd
+                      className={`tabular-nums ${
+                        day.isClosed
+                          ? 'text-[#B3392D] font-medium'
+                          : 'text-[color:var(--sb-muted)]'
+                      }`}
+                    >
+                      {day.isClosed ? 'Bağlıdır' : day.hours}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="pt-4 border-t border-[color:var(--sb-border)] space-y-3">
+              <Reveal as="h3" className="text-sm font-bold text-[color:var(--sb-ink)] sb-heading-small">
+                Ustalar ({salon.staff.length})
+              </Reveal>
+              {salon.staff.length === 0 ? (
+                <p className="text-xs text-[color:var(--sb-muted)]">
+                  Hələ usta əlavə edilməyib.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#392B26]/10 text-xs">
+                  {salon.staff.map((m) => (
+                    <li
+                      key={m.id}
+                      className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <p className="font-semibold text-[color:var(--sb-ink)]">
+                          {m.fullName}
+                        </p>
+                        <p className="text-[color:var(--sb-muted)]">{m.role}</p>
+                      </div>
+                      <span
+                        className={
+                          m.isActive === false
+                            ? 'text-[#B3392D] font-semibold'
+                            : 'text-[#2D6A4F] font-semibold'
+                        }
+                      >
+                        {m.isActive === false ? 'Deaktiv' : 'Aktiv'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  const renderSalonRowCard = (salon: Salon, showQuickActions: boolean) => {
+    const status = salon.approvalStatus ?? 'pending';
+    const meta = APPROVAL_STATUS_META[status];
+    return (
+      <Reveal as="article"
+        key={salon.id}
+        className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sb-panel"
+      >
+        <div className="flex items-start gap-4 min-w-0">
+          <div className="w-16 h-16 rounded-[18px] overflow-hidden border border-[color:var(--sb-border)] shrink-0 bg-[var(--sb-soft)]">
+            <ImageWithFallback
+              loading="lazy"
+              sizes="64px"
+              width={64}
+              height={64}
+              src={salon.coverImage}
+              alt={salon.name}
+              fallbackTitle={salon.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Reveal as="h3" className="text-base font-bold text-[color:var(--sb-ink)] truncate sb-heading-small">
+                {salon.name}
+              </Reveal>
+              <span
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-sm border ${STATUS_BADGE_STYLES[status]}`}
+              >
+                {meta.label}
+              </span>
+            </div>
+            <p className="text-xs text-[color:var(--sb-muted)]">
+              {salon.categories.map(salonCategoryLabel).join(' · ')}{salon.unisex ? ' · Unisex / Ailəvi' : ''} · {salon.city}, {salon.district} ·{' '}
+              {salon.services.length} xidmət
+            </p>
+            <p className="text-xs text-[color:var(--sb-muted)] tabular-nums">
+              {salon.address} · {salon.phone}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSelectedSalonId(salon.id)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Ətraflı bax</span>
+          </button>
+
+          {showQuickActions && (
+            <>
+              {canPerformAdminApprovalAction(status, 'approved') && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPendingDecision({ salon, decision: 'approved' })
+                  }
+                  className="px-3.5 py-2 text-xs font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer"
+                >
+                  Təsdiqlə
+                </button>
+              )}
+              {canPerformAdminApprovalAction(status, 'rejected') && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPendingDecision({ salon, decision: 'rejected' })
+                  }
+                  className="px-3.5 py-2 text-xs font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer"
+                >
+                  Rədd et
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </Reveal>
+    );
+  };
+
+  return (
+    <div className="sb-quiet-page max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-[48px] lg:py-[72px]">
+      <div className="flex flex-col lg:flex-row gap-8 items-start">
+        {/* Responsive Sidebar */}
+        <aside
+          aria-label="Admin naviqasiyası"
+          className="w-full lg:w-64 shrink-0 bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden sb-panel"
+        >
+          <div className="p-5 bg-[var(--sb-soft)] border-b border-[color:var(--sb-border)] space-y-1.5 sb-panel-header">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--sb-accent)]">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <span>Super Admin</span>
+              </div>
+              <SalonBookLogo variant="mark" tone="dark" size="xs" decorative />
+            </div>
+            <Reveal as="h1" className="text-lg font-bold tracking-tight text-[color:var(--sb-ink)] sb-heading-small">
+              İdarəetmə Paneli
+            </Reveal>
+            
+          </div>
+
+          <nav className="p-2.5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id && !selectedSalon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectTab(item.id)}
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-[18px] transition-colors cursor-pointer text-left ${
+                    isActive
+                      ? 'bg-[var(--sb-black)] text-[color:var(--sb-on-dark)]'
+                      : 'text-[color:var(--sb-ink)] '
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {typeof item.badge === 'number' && item.badge > 0 && (
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded-sm tabular-nums shrink-0 ${
+                        isActive
+                          ? 'bg-[var(--sb-bg)]/20 text-[color:var(--sb-on-dark)]'
+                          : 'bg-[var(--sb-black)] text-white'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="p-3 border-t border-[color:var(--sb-border)] flex flex-row lg:flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => void loadUsersOverview()}
+              disabled={usersLoading}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${usersLoading ? 'sb-spinner-icon' : ''}`}
+                aria-hidden="true"
+              />
+              <span>Məlumatları yenilə</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'directory' })}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[color:var(--sb-muted)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Kataloqa qayıt</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Main Dashboard Workspace */}
+        <div className="flex-1 min-w-0 w-full space-y-6">
+          {decisionFeedback && (
+            <div
+              role={decisionFeedback.type === 'error' ? 'alert' : 'status'}
+              className={`p-4 rounded-[18px] border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${
+                decisionFeedback.type === 'success'
+                  ? 'bg-[var(--sb-soft)] border-[color:var(--sb-border)] text-[color:var(--sb-ink)]'
+                  : 'bg-[var(--sb-black)]/10 border-[color:var(--sb-border)] text-[#B3392D]'
+              }`}
+            >
+              <span>{decisionFeedback.message}</span>
+              <button
+                type="button"
+                onClick={() => setDecisionFeedback(null)}
+                className="text-xs font-semibold underline cursor-pointer shrink-0"
+              >
+                Bağla
+              </button>
+            </div>
+          )}
+
+          {(salonsError || usersError) && (
+            <div
+              role="alert"
+              className="bg-[var(--sb-black)]/10 border border-[color:var(--sb-border)] rounded-[18px] p-4 flex items-start gap-3 text-xs sm:text-sm text-[#B3392D]"
+            >
+              <AlertCircle
+                className="w-4 h-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="space-y-1">
+                {salonsError && <p>{salonsError}</p>}
+                {usersError && <p>{usersError}</p>}
+              </div>
+            </div>
+          )}
+
+          {/* Selected Salon Review Screen */}
+          {selectedSalon ? (
+            renderSalonReviewScreen(selectedSalon)
+          ) : (
+            <>
+              {/* Overview Tab */}
+              {activeTab === 'overview' && (
+                <div className="space-y-8">
+                  <div className="space-y-1">
+                    
+                    <Reveal as="h2" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-heading">
+                      Platforma üzrə ümumi baxış
+                    </Reveal>
+                  </div>
+
+                  {/* 4 KPI Summary Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-[color:var(--sb-muted)]">
+                          Ümumi istifadəçilər
+                        </span>
+                        <Users
+                          className="w-4 h-4 text-[color:var(--sb-accent)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-3xl font-bold text-[color:var(--sb-ink)] tabular-nums">
+                        {usersLoading ? '—' : <CountUp value={summaryStats.totalUsers}/>}
+                      </p>
+                      
+                    </div>
+
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-[color:var(--sb-muted)]">
+                          Ümumi salonlar
+                        </span>
+                        <Store
+                          className="w-4 h-4 text-[color:var(--sb-accent)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-3xl font-bold text-[color:var(--sb-ink)] tabular-nums">
+                        {salonsLoading ? '—' : <CountUp value={summaryStats.totalSalons}/>}
+                      </p>
+                      
+                    </div>
+
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-[color:var(--sb-muted)]">
+                          Gözləyən müraciətlər
+                        </span>
+                        <Clock
+                          className="w-4 h-4 text-[color:var(--sb-error)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-3xl font-bold text-[color:var(--sb-error)] tabular-nums">
+                        {salonsLoading ? '—' : <CountUp value={summaryStats.pendingSalons}/>}
+                      </p>
+                      
+                    </div>
+
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-[color:var(--sb-muted)]">
+                          Təsdiqlənmiş salonlar
+                        </span>
+                        <CheckCircle2
+                          className="w-4 h-4 text-[color:var(--sb-accent)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="text-3xl font-bold text-[color:var(--sb-ink)] tabular-nums">
+                        {salonsLoading ? '—' : <CountUp value={summaryStats.approvedSalons}/>}
+                      </p>
+                      
+                    </div>
+                  </div>
+
+                  {/* Pending Applications Preview */}
+                  <section className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <Reveal as="h3" className="text-lg font-bold text-[color:var(--sb-ink)] sb-heading-small">
+                          Yoxlanış gözləyən müraciətlər
+                        </Reveal>
+                        
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTab('pending')}
+                        className="text-xs font-semibold text-[color:var(--sb-ink)] underline cursor-pointer"
+                      >
+                        Hamısına bax ({summaryStats.pendingSalons})
+                      </button>
+                    </div>
+
+                    {salonsLoading ? (
+                      <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 text-center text-sm text-[color:var(--sb-muted)]">
+                        Salon müraciətləri yüklənir...
+                      </div>
+                    ) : pendingSalons.length === 0 ? (
+                      <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 text-center space-y-1">
+                        <p className="text-sm font-semibold text-[color:var(--sb-ink)]">
+                          Hazırda gözləyən müraciət yoxdur
+                        </p>
+                        
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {pendingSalons
+                          .slice(0, 5)
+                          .map((salon) => renderSalonRowCard(salon, true))}
+                      </div>
+                    )}
+                  </section>
+
+                  <MigrationReadinessCheckPanel
+                    isVerifiedAdmin={canRunAdminMigrationReadinessCheck({
+                      authReady,
+                      isAuthenticated: Boolean(user),
+                      adminCheckLoading,
+                      isAdmin,
+                    })}
+                  />
+
+                  <MigrationBackupAndPreviewPanel
+                    isVerifiedAdmin={canRunAdminMigrationReadinessCheck({
+                      authReady,
+                      isAuthenticated: Boolean(user),
+                      adminCheckLoading,
+                      isAdmin,
+                    })}
+                  />
+                </div>
+              )}
+
+              {/* Pending Applications Tab */}
+              {activeTab === 'pending' && (
+                <div className="space-y-6">
+                  <div className="space-y-1">
+                    
+                    <Reveal as="h2" className="text-2xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-heading">
+                      Gözləyən salon müraciətləri ({pendingSalons.length})
+                    </Reveal>
+                  </div>
+
+                  {salonsLoading ? (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 text-center text-sm text-[color:var(--sb-muted)]">
+                      Müraciətlər yüklənir...
+                    </div>
+                  ) : pendingSalons.length === 0 ? (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-10 text-center space-y-2">
+                      <p className="text-base font-semibold text-[color:var(--sb-ink)]">
+                        Yoxlanış gözləyən müraciət yoxdur
+                      </p>
+                      
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingSalons.map((salon) =>
+                        renderSalonRowCard(salon, true)
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Salon Management Tab */}
+              {activeTab === 'salons' && (
+                <div className="space-y-6">
+                  <div className="space-y-1">
+                    
+                    <Reveal as="h2" className="text-2xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-heading">
+                      Salon idarəetməsi ({summaryStats.totalSalons})
+                    </Reveal>
+                  </div>
+
+                  {/* Search & Status Filters */}
+                  <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-4 space-y-4">
+                    <div className="relative">
+                      <Search
+                        className="w-4 h-4 text-[color:var(--sb-accent)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Salon adı, şəhər, rayon, ünvan və ya telefon üzrə axtar..."
+                        aria-label="Salonları axtar"
+                        className="w-full h-11 pl-10 pr-4 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)]"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          { value: 'all', label: 'Hamısı' },
+                          { value: 'pending', label: 'Yoxlanış gözləyir' },
+                          { value: 'approved', label: 'Təsdiqlənib' },
+                          { value: 'rejected', label: 'Təsdiq edilməyib' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setStatusFilter(opt.value)}
+                          className={`px-3.5 py-2 text-xs font-semibold rounded-[18px] border transition-colors cursor-pointer ${
+                            statusFilter === opt.value
+                              ? 'bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] border-[color:var(--sb-border)]'
+                              : 'bg-[var(--sb-bg)] text-[color:var(--sb-ink)] border-[color:var(--sb-border)] '
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {salonsLoading ? (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 text-center text-sm text-[color:var(--sb-muted)]">
+                      Salon siyahısı yüklənir...
+                    </div>
+                  ) : filteredSalons.length === 0 ? (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-10 text-center space-y-2">
+                      <p className="text-base font-semibold text-[color:var(--sb-ink)]">
+                        Axtarışa uyğun salon tapılmadı
+                      </p>
+                      
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredSalons.map((salon) =>
+                        renderSalonRowCard(salon, true)
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Users Overview Tab (Non-Sensitive Fields Only) */}
+              {activeTab === 'users' && (
+                <div className="space-y-6">
+                  <div className="space-y-1">
+                    
+                    <Reveal as="h2" className="text-2xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-heading">
+                      İstifadəçi icmalı ({userOverviewItems.length})
+                    </Reveal>
+                    <p className="sb-copy text-xs sm:text-sm text-[color:var(--sb-muted)]">Şəxsi əlaqə məlumatları burada göstərilmir.</p>
+                  </div>
+
+                  {usersLoading ? (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-8 text-center text-sm text-[color:var(--sb-muted)]">
+                      İstifadəçi məlumatları yüklənir...
+                    </div>
+                  ) : userOverviewItems.length === 0 ? (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-10 text-center space-y-1">
+                      <p className="text-base font-semibold text-[color:var(--sb-ink)]">
+                        Qeydiyyatlı istifadəçi tapılmadı
+                      </p>
+                      
+                    </div>
+                  ) : (
+                    <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="bg-[var(--sb-soft)] border-b border-[color:var(--sb-border)] text-xs font-semibold text-[color:var(--sb-muted)]">
+                              <th className="py-3.5 px-5">Ad və soyad</th>
+                              <th className="py-3.5 px-5">Platforma rolu</th>
+                              <th className="py-3.5 px-5">Qeydiyyatlı salon</th>
+                              <th className="py-3.5 px-5">Qeydiyyat tarixi</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#392B26]/10 text-sm">
+                            {userOverviewItems.map((item) => (
+                              <tr key={item.rowKey}>
+                                <td className="py-3.5 px-5 font-semibold text-[color:var(--sb-ink)]">
+                                  {item.displayName}
+                                </td>
+                                <td className="py-3.5 px-5">
+                                  <span
+                                    className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-sm border ${
+                                      item.roleLabel === 'Salon sahibi'
+                                        ? 'bg-[var(--sb-soft)] border-[color:var(--sb-border)] text-[#6B5030]'
+                                        : 'bg-[var(--sb-bg)] border-[color:var(--sb-border)] text-[color:var(--sb-ink)]'
+                                    }`}
+                                  >
+                                    {item.roleLabel}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-5 text-[color:var(--sb-ink)] tabular-nums">
+                                  {item.ownedSalonsCount}
+                                </td>
+                                <td className="py-3.5 px-5 text-[color:var(--sb-muted)] tabular-nums">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <Calendar
+                                      className="w-3.5 h-3.5 text-[color:var(--sb-accent)]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{item.createdAtLabel}</span>
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Confirmation Dialog for Approve / Reject Decisions */}
+      {pendingDecision && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-confirm-title"
+          className="fixed inset-0 z-50 bg-[var(--sb-black)]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div className="sb-dialog-surface w-full max-w-md bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-6 sm:p-7 space-y-5 shadow-xl">
+            {(() => {
+              const copy = getAdminDecisionDialogCopy(
+                pendingDecision.salon.name,
+                pendingDecision.decision
+              );
+              const isApprove = pendingDecision.decision === 'approved';
+              return (
+                <>
+                  <div className="space-y-2">
+                    
+                    <Reveal still as="h3"
+                      id="admin-confirm-title"
+                      className="text-xl font-bold text-[color:var(--sb-ink)] sb-heading-small"
+                    >
+                      {copy.title}
+                    </Reveal>
+                    <p className="text-sm text-[color:var(--sb-muted)] leading-relaxed">
+                      {copy.description}
+                    </p>
+                  </div>
+
+                  {isApprove && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={startTrial} disabled={decisionSubmitting} onChange={e=>setStartTrial(e.target.checked)} />14 günlük sınağı başlat (əvvəl istifadə olunmayıbsa)</label>}
+                  <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-[color:var(--sb-border)]">
+                    <button
+                      type="button"
+                      disabled={decisionSubmitting}
+                      onClick={() => setPendingDecision(null)}
+                      className="px-4 py-2.5 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {copy.cancelLabel}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={decisionSubmitting}
+                      onClick={() => void handleConfirmDecision()}
+                      className={`px-5 py-2.5 text-sm font-semibold text-white rounded-[18px] transition-colors cursor-pointer disabled:opacity-50 ${
+                        isApprove
+                          ? 'bg-[var(--sb-black)] '
+                          : 'bg-[var(--sb-black)] '
+                      }`}
+                    >
+                      {decisionSubmitting ? 'Yenilənir...' : copy.confirmLabel}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

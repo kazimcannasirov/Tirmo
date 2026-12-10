@@ -7,13 +7,14 @@ import { Reveal } from './Reveal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callBookingApi, BookingApiError } from '../services/bookingApi';
 import { formatPriceAzn } from "../utils/salonFilters";
-import { subscriptionState, type SalonSubscription } from '../utils/subscriptionPolicy';
+import { subscriptionReminderDays, subscriptionState, type SalonSubscription } from '../utils/subscriptionPolicy';
 type Access = {subscription:(SalonSubscription & {pendingOrderId?:string|null})|null; requestedPlan?:SalonSubscription['trialPlan']|null; monthlyPriceAzn:number; serverNowIso:string; paymentConfigured:boolean};
 type Checkout = {orderId:string;status:string;redirectUrl:string|null};
 const message=(e:unknown)=>e instanceof BookingApiError?e.message:tx("mySalons.me42cb5d39d");
 const date=(n:number)=>formatDate(new Date(n),{day:'numeric',month:'long',year:'numeric',weekday:'long',hour:'2-digit',minute:'2-digit'});
-export function SalonSubscriptionPanel({salonId,admin=false,approved=true}:{salonId:string;admin?:boolean;approved?:boolean}) {
+export function SalonSubscriptionPanel({salonId,admin=false,approved=true,onManage}:{salonId:string;admin?:boolean;approved?:boolean;onManage?:()=>void}) {
   useSiteLanguage();
+ const noticeOnly=Boolean(onManage);
  const [info,setInfo]=useState<Access|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[order,setOrder]=useState<Checkout|null>(null);
  const [clock,setClock]=useState(Date.now());const offset=useRef(0),request=useRef<string|null>(null),generation=useRef(0);
  const load=useCallback(async()=>{
@@ -21,11 +22,11 @@ export function SalonSubscriptionPanel({salonId,admin=false,approved=true}:{salo
  },[salonId]);
  useEffect(()=>{const g=++generation.current;setInfo(null);setOrder(null);setError('');request.current=null;
   void callBookingApi<Access>('salon-access',{salonId}).then(value=>{if(g!==generation.current)return;setInfo(value);offset.current=Date.parse(value.serverNowIso)-Date.now();setClock(Date.now()+offset.current);
-   if(!admin&&value.paymentConfigured&&value.subscription?.pendingOrderId)void callBookingApi<Checkout>('payment-check',{salonId,orderId:value.subscription.pendingOrderId}).then(o=>{if(g!==generation.current)return;setOrder(o);if(o.status==='paid')void load().catch(e=>setError(message(e)));}).catch(e=>{if(g===generation.current)setError(message(e));});
+   if(!admin&&!noticeOnly&&value.paymentConfigured&&value.subscription?.pendingOrderId)void callBookingApi<Checkout>('payment-check',{salonId,orderId:value.subscription.pendingOrderId}).then(o=>{if(g!==generation.current)return;setOrder(o);if(o.status==='paid')void load().catch(e=>setError(message(e)));}).catch(e=>{if(g===generation.current)setError(message(e));});
   }).catch(e=>{if(g===generation.current)setError(message(e));});
   const tick=()=>setClock(Date.now()+offset.current);const timer=window.setInterval(tick,30000);window.addEventListener('focus',tick);
   return()=>{generation.current++;window.clearInterval(timer);window.removeEventListener('focus',tick);};
- },[salonId,admin,load]);
+ },[salonId,admin,load,noticeOnly]);
  async function act(kind:'trial'|'pay'|'check'|'owner-role'){
   setBusy(true);setError('');try{
    if(kind==='owner-role')await callBookingApi('salon-approval',{salonId,status:'approved',startTrial:false});
@@ -41,6 +42,21 @@ export function SalonSubscriptionPanel({salonId,admin=false,approved=true}:{salo
  }
  const price=info ? formatPriceAzn(info.monthlyPriceAzn) : '';
  const state=subscriptionState(info?.subscription??null,clock);
+ const days=subscriptionReminderDays(state.accessUntil,clock);
+ if(onManage){
+  if(!info||(!days&&state.status!=='expired'))return null;
+  const plan=info.requestedPlan?'Salonum '+(info.requestedPlan==='lite'?'Lite':'Pro'):tx('ownerReminder.currentPlan');
+  const title=state.status==='expired'?'ownerReminder.expired':state.status==='trial'?'ownerReminder.trial':'ownerReminder.active';
+  return <section className="tirmo-subscription-reminder" aria-label={tx('ownerReminder.manage')}>
+    <div>
+      <h2>{tx(title,{days})}</h2>
+      <p>{plan} · {tx('ownerPlans.plannedPrice',{price})}</p>
+      {state.accessUntil>0&&<p>{tx('ownerReminder.endsAt',{date:date(state.accessUntil)})}</p>}
+      <p>{tx('mySalons.mcedc21d233')}</p>
+    </div>
+    <Button variant="secondary" onClick={onManage}>{tx('ownerReminder.manage')}</Button>
+  </section>;
+ }
  const label={unconfigured:tx("mySalons.m989bda86b0"),trial:tx("mySalons.m77bd2c7fe1"),active:tx("mySalons.m47c4bfada6"),expired:tx("mySalons.ma99a3c1ee5")}[state.status];
  const button='px-4 py-2 text-sm rounded-[18px] border border-[color:var(--sb-border)] disabled:opacity-50';
  return <section aria-label={tx("mySalons.m27fd894200")} className="m-4 sm:m-6 p-4 sm:p-5 rounded-[18px] border border-[color:var(--sb-border)] bg-[var(--sb-soft)] text-[color:var(--sb-ink)] space-y-3">

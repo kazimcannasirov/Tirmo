@@ -26,3 +26,8 @@ export function oneCalendarMonthAfter(start: number): number {
   const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
   d.setUTCDate(Math.min(day,last));return d.getTime()-offset;
 }
+
+export function subscriptionReminderDays(accessUntil:number,now:number):number|null {
+  const days=Math.ceil((accessUntil-now)/86_400_000);
+  return days>=1&&days<=3?days:null;
+}

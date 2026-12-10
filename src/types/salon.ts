@@ -236,9 +236,11 @@ export type AppView =
       initialQuery?: string;
       initialLocation?: string;
     }
-  | { name: 'profile'; salonSlug: string }
+  | { name: 'profile'; salonSlug: string; initialDateIso?: string; repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'> }
+  | { name: 'favorites' }
   | { name: 'registerSalon' }
   | { name: 'mySalons' }
+  | { name: 'ownerWelcome'; submission?: {uid:string;salonId:string;salonName:string;displayName?:string;status?:SalonApprovalStatus} }
   | { name: 'ownerDashboard' }
   | { name: 'admin' }
   | { name: 'login' }

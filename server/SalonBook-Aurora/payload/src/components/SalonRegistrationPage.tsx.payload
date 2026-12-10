@@ -1,0 +1,1247 @@
+import { SalonCategorySelector } from './SalonCategorySelector';
+import { classificationForWrite } from '../utils/salonRegistration';
+import { Reveal } from './Reveal';
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock,
+  Lock,
+  MapPin,
+  Plus,
+  Scissors,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import { useFirebase } from '../context/FirebaseContext';
+import { IMAGE_SIZES, SALON_IMAGES } from '../data/salonImages';
+import { registerSalonInFirestore } from '../services/salonService';
+import type {
+  AppView,
+  CityName,
+  Salon,
+  SalonType,
+} from '../types/salon';
+import { formatPriceAzn } from '../utils/salonFilters';
+import {
+  CITY_OPTIONS,
+  COVER_IMAGE_OPTIONS,
+  DEFAULT_WORKING_HOURS,
+  SALON_TYPE_OPTIONS,
+  mapSalonTypeToCategory,
+  validateSalonRegistrationAll,
+  validateSalonStep1,
+  validateSalonStep2,
+  validateSalonStep3,
+  type SalonRegistrationDraft,
+  type SalonServiceDraft,
+  type SalonValidationErrors,
+} from '../utils/salonRegistration';
+import { ImageWithFallback } from './ImageWithFallback';
+
+interface SalonRegistrationPageProps {
+  onNavigate: (view: AppView) => void;
+}
+
+const STEPS = [
+  { id: 1, title: 'Əsas məlumatlar', subtitle: 'Ad, növ və təqdimat' },
+  { id: 2, title: 'Ünvan və əlaqə', subtitle: 'Şəhər, küçə və telefon' },
+  { id: 3, title: 'İş saatları və xidmətlər', subtitle: 'Qrafik və AZN menyu' },
+  { id: 4, title: 'Yekun baxış', subtitle: 'Yoxlanışa göndəriş' },
+] as const;
+
+function createEmptyService(index: number): SalonServiceDraft {
+  return {
+    id: `srv-${Date.now().toString(36)}-${index}`,
+    category: 'Əsas xidmət',
+    name: '',
+    description: '',
+    durationMinutes: 45,
+    priceAzn: 30,
+  };
+}
+
+function createInitialDraft(): SalonRegistrationDraft {
+  return {
+    name: '',
+    salonType: 'barber',
+    categories: ['barber'],
+    unisex: false,
+    tagline: '',
+    description: '',
+    city: 'Bakı',
+    district: '',
+    address: '',
+    businessPhone: '',
+    instagramHandle: '',
+    coverImageKey: 'heroAtelier',
+    workingHours: DEFAULT_WORKING_HOURS.map((d) => ({ ...d })),
+    services: [createEmptyService(1)],
+  };
+}
+
+export function SalonRegistrationPage({
+  onNavigate,
+}: SalonRegistrationPageProps) {
+  const { user, authReady, authActionLoading, authError, clearAuthError, signIn } =
+    useFirebase();
+
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [draft, setDraft] = useState<SalonRegistrationDraft>(createInitialDraft);
+  const [errors, setErrors] = useState<SalonValidationErrors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [createdSalon, setCreatedSalon] = useState<Salon | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    clearAuthError();
+    await signIn();
+  };
+
+  const handleNextStep = () => {
+    setSubmitError(null);
+    if (step === 1) {
+      const res = validateSalonStep1(draft);
+      if (!res.isValid) {
+        setErrors(res.errors);
+        return;
+      }
+      setErrors({});
+      setStep(2);
+      return;
+    }
+    if (step === 2) {
+      const res = validateSalonStep2(draft);
+      if (!res.isValid) {
+        setErrors(res.errors);
+        return;
+      }
+      setErrors({});
+      setStep(3);
+      return;
+    }
+    if (step === 3) {
+      const res = validateSalonStep3(draft);
+      if (!res.isValid) {
+        setErrors(res.errors);
+        return;
+      }
+      setErrors({});
+      setStep(4);
+    }
+  };
+
+  const handlePrevStep = () => {
+    setErrors({});
+    setSubmitError(null);
+    if (step > 1) {
+      setStep((prev) => (prev - 1) as 1 | 2 | 3 | 4);
+    }
+  };
+
+  const handleServiceChange = (
+    index: number,
+    patch: Partial<SalonServiceDraft>
+  ) => {
+    setDraft((prev) => {
+      const nextServices = prev.services.map((srv, idx) =>
+        idx === index ? { ...srv, ...patch } : srv
+      );
+      return { ...prev, services: nextServices };
+    });
+    if (errors.services) {
+      setErrors((prev) => ({ ...prev, services: undefined }));
+    }
+  };
+
+  const handleAddService = () => {
+    if (draft.services.length >= 20) return;
+    setDraft((prev) => ({
+      ...prev,
+      services: [...prev.services, createEmptyService(prev.services.length + 1)],
+    }));
+  };
+
+  const handleRemoveService = (index: number) => {
+    if (draft.services.length <= 1) return;
+    setDraft((prev) => ({
+      ...prev,
+      services: prev.services.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const handleWorkingHourChange = (
+    index: number,
+    patch: { hours?: string; isClosed?: boolean }
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      workingHours: prev.workingHours.map((wh, idx) =>
+        idx === index ? { ...wh, ...patch } : wh
+      ),
+    }));
+    if (errors.workingHours) {
+      setErrors((prev) => ({ ...prev, workingHours: undefined }));
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!user) {
+      setSubmitError('Qeydiyyatı tamamlamaq üçün Google hesabınızla daxil olun.');
+      return;
+    }
+
+    const validation = validateSalonRegistrationAll(draft);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      setSubmitError(
+        'Bəzi məlumatlar natamamdır. Zəhmət olmasa əvvəlki addımları yoxlayın.'
+      );
+      return;
+    }
+
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      const saved = await registerSalonInFirestore(draft, user.uid);
+      setCreatedSalon(saved);
+    } catch {
+      setSubmitError(
+        'Salon qeydiyyatı Cloud Firestore bazasına göndərilərkən xəta baş verdi. Zəhmət olmasa məlumatları yoxlayıb yenidən cəhd edin.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <div className="sb-quiet-page max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-[96px]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] p-10 text-center space-y-2"
+        >
+          <p className="text-sm font-semibold text-[color:var(--sb-ink)]">
+            Hesab sessiyası yoxlanılır...
+          </p>
+          
+        </div>
+      </div>
+    );
+  }
+
+  // Auth gate before registration
+  if (!user) {
+    return (
+      <div className="sb-quiet-page max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-[72px] lg:py-[96px]">
+        <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          <div className="lg:col-span-7 p-8 sm:p-10 space-y-6">
+            <div className="space-y-2.5">
+              
+              <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
+                Salonunuzu əlavə etmək üçün Google ilə daxil olun
+              </Reveal>
+              <p className="sb-copy text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">Salon qeydiyyatı üçün Google hesabınızla daxil olun.</p>
+            </div>
+
+            {authError && (
+              <div
+                role="alert"
+                className="bg-[var(--sb-black)]/8 border border-[color:var(--sb-border)] rounded-[18px] p-4 text-xs sm:text-sm font-medium text-[#B3392D]"
+              >
+                {authError}
+              </div>
+            )}
+
+            <div className="space-y-3 pt-1">
+              <button
+                type="button"
+                disabled={authActionLoading}
+                onClick={() => void handleGoogleSignIn()}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-6 py-3.5 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <svg
+                  className="w-4 h-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27c3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10c5.35 0 9.25-3.67 9.25-9.09c0-1.15-.15-1.81-.15-1.81Z"
+                  />
+                </svg>
+                <span>
+                  {authActionLoading
+                    ? 'Google ilə giriş edilir...'
+                    : 'Google hesabı ilə daxil ol'}
+                </span>
+              </button>
+
+              <p className="sb-copy text-xs text-[color:var(--sb-muted)] leading-relaxed">Salonunuz yoxlanışdan sonra kataloqda görünəcək.</p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[var(--sb-soft)] border-t lg:border-t-0 lg:border-l border-[color:var(--sb-border)] p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[color:var(--sb-accent)]">
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <span>Təhlükəsiz sahiblik modeli</span>
+              </div>
+              <ul className="space-y-3 text-xs sm:text-sm text-[color:var(--sb-ink)]">
+                <li className="flex items-start gap-2">
+                  <Check
+                    className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Salon qeydi yalnız sizin unikal hesab identifikatorunuza
+                    bağlanır.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check
+                    className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    “Salonlarım” bölməsindən biznes məlumatlarınızı istənilən
+                    vaxt yeniləyə bilərsiniz.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check
+                    className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    İctimai kataloqda yalnız təsdiqlənmiş salonlar yer alır.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'directory' })}
+              className="text-left text-xs font-semibold text-[color:var(--sb-ink)] transition-colors cursor-pointer"
+            >
+              ← Salon kataloquna qayıt
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Confirmation Screen after successful Firestore submission
+  if (createdSalon) {
+    return (
+      <div className="sb-quiet-page max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-[72px] lg:py-[96px]">
+        <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden">
+          <div className="px-8 py-7 bg-[var(--sb-soft)] border-b border-[color:var(--sb-border)] flex items-start gap-4 sb-panel-header">
+            <div className="w-11 h-11 rounded-[18px] bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-[color:var(--sb-accent)]">
+                Qeydiyyat tamamlandı
+              </p>
+              <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
+                Salonunuz yoxlanış üçün göndərildi.
+              </Reveal>
+            </div>
+          </div>
+
+          <div className="p-8 space-y-6">
+            <p className="text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">Müraciətiniz alındı; salonunuz təsdiqdən sonra kataloqda görünəcək.</p>
+
+            <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+              <div>
+                <span className="text-[color:var(--sb-muted)] block">Salon adı</span>
+                <span className="font-bold text-[color:var(--sb-ink)]">
+                  {createdSalon.name}
+                </span>
+              </div>
+              <div>
+                <span className="text-[color:var(--sb-muted)] block">Təsdiq statusu</span>
+                <span className="font-bold text-[color:var(--sb-accent)]">
+                  Yoxlanış gözləyir
+                </span>
+              </div>
+              <div>
+                <span className="text-[color:var(--sb-muted)] block">Ünvan</span>
+                <span className="font-medium text-[color:var(--sb-ink)]">
+                  {createdSalon.address}, {createdSalon.district},{' '}
+                  {createdSalon.city}
+                </span>
+              </div>
+              <div>
+                <span className="text-[color:var(--sb-muted)] block">Əlavə edilmiş xidmətlər</span>
+                <span className="font-medium text-[color:var(--sb-ink)] tabular-nums">
+                  {createdSalon.services.length} xidmət (min.{' '}
+                  {formatPriceAzn(createdSalon.startingPriceAzn)})
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'mySalons' })}
+                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer"
+              >
+                <span>Salonlarıma keç</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatedSalon(null);
+                  setDraft(createInitialDraft());
+                  setStep(1);
+                }}
+                className="px-5 py-3 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] rounded-[18px] transition-colors cursor-pointer"
+              >
+                Yeni salon əlavə et
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'home' })}
+                className="px-5 py-3 text-sm font-semibold text-[color:var(--sb-muted)] transition-colors cursor-pointer"
+              >
+                Ana səhifəyə qayıt
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const mappedType = draft.categories?.length ? classificationForWrite(draft) : mapSalonTypeToCategory(draft.salonType);
+
+  return (
+    <div className="sb-quiet-page max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-[60px] lg:py-[84px] space-y-[48px]">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[color:var(--sb-border)]">
+        <div className="space-y-2">
+          
+          <Reveal as="h1" className="text-3xl sm:text-4xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
+            Salonunu əlavə et
+          </Reveal>
+          <p className="text-sm text-[color:var(--sb-muted)]">
+            Hesab sahibi: <strong className="text-[color:var(--sb-ink)]">{user.email}</strong>
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'mySalons' })}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[color:var(--sb-ink)] transition-colors self-start sm:self-auto cursor-pointer"
+        >
+          <span>Salonlarıma bax</span>
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Multi-step Progress Strip */}
+      <nav aria-label="Qeydiyyat addımları">
+        <ol className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {STEPS.map((item) => {
+            const isCurrent = step === item.id;
+            const isCompleted = step > item.id;
+            return (
+              <li
+                key={item.id}
+                className={`p-3.5 rounded-[18px] border transition-colors ${
+                  isCurrent
+                    ? 'bg-[var(--sb-black)] text-[color:var(--sb-on-dark)] border-[color:var(--sb-border)]'
+                    : isCompleted
+                    ? 'bg-[var(--sb-soft)] text-[color:var(--sb-ink)] border-[color:var(--sb-border)]'
+                    : 'bg-[var(--sb-card)] text-[color:var(--sb-muted)] border-[color:var(--sb-border)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                  <span className="tabular-nums">0{item.id}</span>
+                  {isCompleted && (
+                    <Check className="w-3.5 h-3.5 text-[color:var(--sb-accent)]" aria-hidden="true" />
+                  )}
+                </div>
+                <p className="text-sm font-bold mt-1">{item.title}</p>
+                <p
+                  className={`text-xs mt-0.5 ${
+                    isCurrent ? 'text-[color:var(--sb-soft)]/80' : 'text-[color:var(--sb-muted)]'
+                  }`}
+                >
+                  {item.subtitle}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {/* Form Card */}
+      <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden">
+        {submitError && (
+          <div
+            role="alert"
+            className="mx-6 mt-6 bg-[var(--sb-black)]/8 border border-[color:var(--sb-border)] rounded-[18px] p-4 text-xs sm:text-sm font-medium text-[#B3392D]"
+          >
+            {submitError}
+          </div>
+        )}
+
+        <div className="p-6 sm:p-8 space-y-6">
+          {/* STEP 1: Core Info & Type */}
+          {step === 1 && (
+            <div className="space-y-6">
+              <div className="space-y-1">
+                <Reveal as="h2" className="text-xl font-bold text-[color:var(--sb-ink)] sb-heading">
+                  Salonun əsas məlumatları
+                </Reveal>
+                
+              </div>
+
+              <div>
+                <label
+                  htmlFor="reg-salon-name"
+                  className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                >
+                  Salonun adı *
+                </label>
+                <input
+                  id="reg-salon-name"
+                  type="text"
+                  maxLength={100}
+                  value={draft.name}
+                  onChange={(e) => {
+                    setDraft((p) => ({ ...p, name: e.target.value }));
+                    if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
+                  }}
+                  placeholder="Məs: Nizami Bərbər Atelyesi"
+                  className="w-full h-11 px-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)]"
+                />
+                {errors.name && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                    {errors.name}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <span className="block text-xs font-semibold text-[color:var(--sb-ink)]">
+                  Salon növü *
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {SALON_TYPE_OPTIONS.map((opt) => {
+                    const selected = draft.salonType === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setDraft((p) => ({
+                            ...p,
+                            salonType: opt.value as SalonType,
+                          }))
+                        }
+                        className={`text-left p-4 rounded-[18px] border transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-[var(--sb-soft)] border-[color:var(--sb-border)]'
+                            : 'bg-[var(--sb-bg)] border-[color:var(--sb-border)] '
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[color:var(--sb-ink)]">
+                            {opt.label}
+                          </span>
+                          {selected && (
+                            <Check
+                              className="w-4 h-4 text-[color:var(--sb-ink)]"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        <p className="text-xs text-[color:var(--sb-muted)] mt-1.5 leading-relaxed">
+                          {opt.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.salonType && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)]">
+                    {errors.salonType}
+                  </p>
+                )}
+              </div>
+
+              <SalonCategorySelector categories={draft.categories ?? []} unisex={draft.unisex ?? false} error={errors.categories} onChange={value => setDraft(previous => ({...previous, ...value}))} />
+
+              <div>
+                <label
+                  htmlFor="reg-salon-tagline"
+                  className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                >
+                  Qısa təqdimat (şüar) *
+                </label>
+                <input
+                  id="reg-salon-tagline"
+                  type="text"
+                  maxLength={200}
+                  value={draft.tagline}
+                  onChange={(e) => {
+                    setDraft((p) => ({ ...p, tagline: e.target.value }));
+                    if (errors.tagline) {
+                      setErrors((p) => ({ ...p, tagline: undefined }));
+                    }
+                  }}
+                  placeholder="Məs: Klassik kişi kəsimi, saqqal baxımı və fərdi yanaşma"
+                  className="w-full h-11 px-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)]"
+                />
+                {errors.tagline && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                    {errors.tagline}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="reg-salon-description"
+                  className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                >
+                  Salon haqqında ətraflı təsvir *
+                </label>
+                <textarea
+                  id="reg-salon-description"
+                  rows={4}
+                  maxLength={1500}
+                  value={draft.description}
+                  onChange={(e) => {
+                    setDraft((p) => ({ ...p, description: e.target.value }));
+                    if (errors.description) {
+                      setErrors((p) => ({ ...p, description: undefined }));
+                    }
+                  }}
+                  placeholder="Salonunuzun üstünlükləri, istifadə edilən məhsullar və müştəri təcrübəsi haqqında məlumat yazın..."
+                  className="w-full p-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)] leading-relaxed"
+                />
+                {errors.description && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                    {errors.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                <span className="block text-xs font-semibold text-[color:var(--sb-ink)]">
+                  Salon üslub görüntüsü
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {COVER_IMAGE_OPTIONS.map((opt) => {
+                    const selected = draft.coverImageKey === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setDraft((p) => ({ ...p, coverImageKey: opt.key }))
+                        }
+                        className={`text-left rounded-[18px] border overflow-hidden transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[color:var(--sb-border)] ring-2 ring-[#AD8B60]'
+                            : 'border-[color:var(--sb-border)] '
+                        }`}
+                      >
+                        <div className="aspect-[4/3] bg-[var(--sb-soft)]">
+                          <ImageWithFallback
+                            loading="lazy"
+                            sizes={IMAGE_SIZES.registrationOption}
+                            src={SALON_IMAGES[opt.key]}
+                            alt={opt.label}
+                            fallbackTitle={opt.label}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="p-2 bg-[var(--sb-bg)]">
+                          <p className="text-xs font-bold text-[color:var(--sb-ink)] line-clamp-1">
+                            {opt.label}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Location & Contact */}
+          {step === 2 && (
+            <div className="space-y-6">
+              <div className="space-y-1">
+                <Reveal as="h2" className="text-xl font-bold text-[color:var(--sb-ink)] sb-heading">
+                  Ünvan və biznes əlaqə məlumatları
+                </Reveal>
+                
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="reg-salon-city"
+                    className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                  >
+                    Şəhər *
+                  </label>
+                  <select
+                    id="reg-salon-city"
+                    value={draft.city}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        city: e.target.value as CityName,
+                      }))
+                    }
+                    className="w-full h-11 px-3 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] focus:border-[color:var(--sb-border)]"
+                  >
+                    {CITY_OPTIONS.map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.city && (
+                    <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                      {errors.city}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reg-salon-district"
+                    className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                  >
+                    Rayon və ya ərazi *
+                  </label>
+                  <input
+                    id="reg-salon-district"
+                    type="text"
+                    maxLength={80}
+                    value={draft.district}
+                    onChange={(e) => {
+                      setDraft((p) => ({ ...p, district: e.target.value }));
+                      if (errors.district) {
+                        setErrors((p) => ({ ...p, district: undefined }));
+                      }
+                    }}
+                    placeholder="Məs: Səbail, Nəsimi, Yasamal"
+                    className="w-full h-11 px-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)]"
+                  />
+                  {errors.district && (
+                    <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                      {errors.district}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="reg-salon-address"
+                  className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                >
+                  Küçə və bina ünvanı *
+                </label>
+                <div className="relative">
+                  <MapPin
+                    className="w-4 h-4 text-[color:var(--sb-accent)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="reg-salon-address"
+                    type="text"
+                    maxLength={180}
+                    value={draft.address}
+                    onChange={(e) => {
+                      setDraft((p) => ({ ...p, address: e.target.value }));
+                      if (errors.address) {
+                        setErrors((p) => ({ ...p, address: undefined }));
+                      }
+                    }}
+                    placeholder="Məs: Nizami küçəsi 54, 1-ci mərtəbə"
+                    className="w-full h-11 pl-9 pr-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)]"
+                  />
+                </div>
+                {errors.address && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                    {errors.address}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="reg-salon-phone"
+                    className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                  >
+                    Biznes telefon nömrəsi *
+                  </label>
+                  <input
+                    id="reg-salon-phone"
+                    type="tel"
+                    maxLength={30}
+                    value={draft.businessPhone}
+                    onChange={(e) => {
+                      setDraft((p) => ({
+                        ...p,
+                        businessPhone: e.target.value,
+                      }));
+                      if (errors.businessPhone) {
+                        setErrors((p) => ({ ...p, businessPhone: undefined }));
+                      }
+                    }}
+                    placeholder="+994 50 123 45 67"
+                    className="w-full h-11 px-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)] tabular-nums"
+                  />
+                  {errors.businessPhone && (
+                    <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                      {errors.businessPhone}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reg-salon-instagram"
+                    className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1.5"
+                  >
+                    Instagram hesabı (istəyə bağlı)
+                  </label>
+                  <input
+                    id="reg-salon-instagram"
+                    type="text"
+                    maxLength={60}
+                    value={draft.instagramHandle}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        instagramHandle: e.target.value,
+                      }))
+                    }
+                    placeholder="@salon.baku"
+                    className="w-full h-11 px-3.5 text-sm bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] placeholder:text-[color:var(--sb-muted)]/60 focus:border-[color:var(--sb-border)]"
+                  />
+                  {errors.instagramHandle && (
+                    <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)] mt-1">
+                      {errors.instagramHandle}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Working Hours & Services */}
+          {step === 3 && (
+            <div className="space-y-8">
+              {/* Working Hours */}
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <Reveal as="h2" className="text-xl font-bold text-[color:var(--sb-ink)] sb-heading">
+                    Həftəlik iş saatları *
+                  </Reveal>
+                  
+                </div>
+
+                <div className="divide-y divide-[#392B26]/10 border border-[color:var(--sb-border)] rounded-[18px] bg-[var(--sb-bg)]">
+                  {draft.workingHours.map((wh, index) => (
+                    <div
+                      key={wh.dayLabel}
+                      className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <span className="text-sm font-semibold text-[color:var(--sb-ink)] min-w-[160px]">
+                        {wh.dayLabel}
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-3 flex-1 sm:justify-end">
+                        <label className="inline-flex items-center gap-2 text-xs font-medium text-[color:var(--sb-muted)] cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(wh.isClosed)}
+                            onChange={(e) =>
+                              handleWorkingHourChange(index, {
+                                isClosed: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-[#392B26] rounded"
+                          />
+                          <span>İstirahət günü</span>
+                        </label>
+
+                        {!wh.isClosed && (
+                          <input
+                            type="text"
+                            aria-label={`${wh.dayLabel} iş saatı`}
+                            maxLength={40}
+                            value={wh.hours}
+                            onChange={(e) =>
+                              handleWorkingHourChange(index, {
+                                hours: e.target.value,
+                              })
+                            }
+                            placeholder="09:00 – 20:00"
+                            className="w-40 h-9 px-3 text-xs sm:text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] tabular-nums focus:border-[color:var(--sb-border)]"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {errors.workingHours && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)]">
+                    {errors.workingHours}
+                  </p>
+                )}
+              </div>
+
+              {/* Services */}
+              <div className="space-y-4 pt-6 border-t border-[color:var(--sb-border)]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <Reveal as="h2" className="text-xl font-bold text-[color:var(--sb-ink)] sb-heading">
+                      Xidmətlər və AZN qiymətlər *
+                    </Reveal>
+                    <p className="text-sm text-[color:var(--sb-muted)]">
+                      Ən azı 1 xidmət əlavə edin (maksimum 20 xidmət).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={draft.services.length >= 20}
+                    onClick={handleAddService}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors self-start sm:self-auto cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Xidmət əlavə et</span>
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  {draft.services.map((srv, index) => (
+                    <div
+                      key={srv.id}
+                      className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-4 sm:p-5 space-y-4"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[color:var(--sb-border)]">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[color:var(--sb-accent)]">
+                          <Scissors className="w-3.5 h-3.5" aria-hidden="true" />
+                          Xidmət #{index + 1}
+                        </span>
+                        {draft.services.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveService(index)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--sb-error)] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Sil</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                        <div className="sm:col-span-5">
+                          <label className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1">
+                            Xidmət adı *
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={srv.name}
+                            onChange={(e) =>
+                              handleServiceChange(index, { name: e.target.value })
+                            }
+                            placeholder="Məs: Klassik saç kəsimi"
+                            className="w-full h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] focus:border-[color:var(--sb-border)]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-3">
+                          <label className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1">
+                            Kateqoriya *
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={srv.category}
+                            onChange={(e) =>
+                              handleServiceChange(index, {
+                                category: e.target.value,
+                              })
+                            }
+                            placeholder="Saç baxımı"
+                            className="w-full h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] focus:border-[color:var(--sb-border)]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1">
+                            Müddət (dəq) *
+                          </label>
+                          <input
+                            type="number"
+                            min={10}
+                            max={360}
+                            value={srv.durationMinutes}
+                            onChange={(e) =>
+                              handleServiceChange(index, {
+                                durationMinutes: Number(e.target.value),
+                              })
+                            }
+                            className="w-full h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] tabular-nums focus:border-[color:var(--sb-border)]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1">
+                            Qiymət (AZN) *
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10000}
+                            value={srv.priceAzn}
+                            onChange={(e) =>
+                              handleServiceChange(index, {
+                                priceAzn: Number(e.target.value),
+                              })
+                            }
+                            className="w-full h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] tabular-nums focus:border-[color:var(--sb-border)]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[color:var(--sb-ink)] mb-1">
+                          Qısa izah (istəyə bağlı)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={srv.description}
+                          onChange={(e) =>
+                            handleServiceChange(index, {
+                              description: e.target.value,
+                            })
+                          }
+                          placeholder="Məs: Yuma, masaj və üslub daxil"
+                          className="w-full h-10 px-3 text-sm bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] text-[color:var(--sb-ink)] focus:border-[color:var(--sb-border)]"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {errors.services && (
+                  <p role="alert" className="text-xs font-medium text-[color:var(--sb-error)]">
+                    {errors.services}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Final Review */}
+          {step === 4 && (
+            <div className="space-y-6">
+              <div className="space-y-1">
+                <Reveal as="h2" className="text-xl font-bold text-[color:var(--sb-ink)] sb-heading">
+                  Məlumatların yekun yoxlanışı
+                </Reveal>
+                
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-3 text-sm">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--sb-accent)]">
+                    <Building2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Salon profili</span>
+                  </div>
+                  <p className="text-lg font-bold text-[color:var(--sb-ink)]">{draft.name}</p>
+                  <p className="text-xs font-semibold text-[color:var(--sb-accent)]">
+                    {mappedType.categoryLabel}
+                  </p>
+                  <p className="text-xs text-[color:var(--sb-muted)]">{draft.tagline}</p>
+                  <p className="text-xs text-[color:var(--sb-muted)] leading-relaxed pt-2 border-t border-[color:var(--sb-border)]">
+                    {draft.description}
+                  </p>
+                </div>
+
+                <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-3 text-sm">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--sb-accent)]">
+                    <MapPin className="w-4 h-4" aria-hidden="true" />
+                    <span>Ünvan və əlaqə</span>
+                  </div>
+                  <dl className="space-y-2 text-xs">
+                    <div>
+                      <dt className="text-[color:var(--sb-muted)]">Şəhər / Rayon</dt>
+                      <dd className="font-semibold text-[color:var(--sb-ink)]">
+                        {draft.city}, {draft.district}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[color:var(--sb-muted)]">Ünvan</dt>
+                      <dd className="font-semibold text-[color:var(--sb-ink)]">
+                        {draft.address}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[color:var(--sb-muted)]">Biznes telefonu</dt>
+                      <dd className="font-semibold text-[color:var(--sb-ink)] tabular-nums">
+                        {draft.businessPhone}
+                      </dd>
+                    </div>
+                    {draft.instagramHandle.trim().length > 0 && (
+                      <div>
+                        <dt className="text-[color:var(--sb-muted)]">Instagram</dt>
+                        <dd className="font-semibold text-[color:var(--sb-ink)]">
+                          {draft.instagramHandle}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--sb-accent)]">
+                    <Clock className="w-4 h-4" aria-hidden="true" />
+                    <span>İş saatları</span>
+                  </div>
+                  <ul className="space-y-1.5 text-xs">
+                    {draft.workingHours.map((wh) => (
+                      <li
+                        key={wh.dayLabel}
+                        className="flex items-center justify-between gap-2 text-[color:var(--sb-muted)] tabular-nums"
+                      >
+                        <span>{wh.dayLabel}</span>
+                        <span
+                          className={
+                            wh.isClosed
+                              ? 'text-[color:var(--sb-error)] font-medium'
+                              : 'text-[color:var(--sb-ink)] font-semibold'
+                          }
+                        >
+                          {wh.isClosed ? 'İstirahət günü' : wh.hours}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-[18px] p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[color:var(--sb-accent)]">
+                    <Scissors className="w-4 h-4" aria-hidden="true" />
+                    <span>Xidmətlər ({draft.services.length})</span>
+                  </div>
+                  <ul className="divide-y divide-[#392B26]/10 text-xs">
+                    {draft.services.map((srv) => (
+                      <li
+                        key={srv.id}
+                        className="py-2 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <p className="font-semibold text-[color:var(--sb-ink)]">
+                            {srv.name}
+                          </p>
+                          <p className="text-[color:var(--sb-muted)] tabular-nums">
+                            {srv.category} · {srv.durationMinutes} dəq
+                          </p>
+                        </div>
+                        <span className="font-bold text-[color:var(--sb-ink)] tabular-nums">
+                          {formatPriceAzn(srv.priceAzn)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="bg-[var(--sb-soft)] border border-[color:var(--sb-border)] rounded-[18px] p-4 flex items-start gap-3 text-xs text-[color:var(--sb-ink)] leading-relaxed">
+                <Lock
+                  className="w-4 h-4 text-[color:var(--sb-accent)] shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  
+                  <p className="sb-copy text-[color:var(--sb-muted)]">Salonunuz təsdiqdən sonra kataloqda görünəcək.</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Controls */}
+        <div className="px-6 sm:px-8 py-4 bg-[var(--sb-soft)] border-t border-[color:var(--sb-border)] flex items-center justify-between gap-4">
+          {step > 1 ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handlePrevStep}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[color:var(--sb-ink)] bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span>Geri</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'home' })}
+              className="text-sm font-semibold text-[color:var(--sb-muted)] transition-colors cursor-pointer"
+            >
+              Ləğv et
+            </button>
+          )}
+
+          {step < 4 ? (
+            <button
+              type="button"
+              onClick={handleNextStep}
+              className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer"
+            >
+              <span>Növbəti addım</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleSubmit()}
+              className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[var(--sb-black)] rounded-[18px] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <span>
+                {submitting
+                  ? 'Yoxlanışa göndərilir...'
+                  : 'Qeydiyyatı göndər'}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

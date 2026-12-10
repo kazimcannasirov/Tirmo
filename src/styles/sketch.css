@@ -65,6 +65,8 @@ html[lang] .sb-app-shell[data-layout=sketch] .sb-ui-button[data-full-width]{widt
 .sk-auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px;margin:20px 0;}
 .sk-auth-tabs button{min-height:38px;font-size:13px;border-radius:4px;}
 .sk-auth-tabs button[aria-pressed=true]{background:var(--accent);color:#FFFFFF;}
+.sk-google-word{white-space:nowrap;}
+.sk-google{color:#4285f4;}
 .sk-login-form fieldset{display:grid;gap:16px;border:0;padding:0;}
 .sk-login-form label{display:grid;gap:6px;font-size:12px;font-weight:500;}
 .sk-login-form label>div{position:relative;display:flex;align-items:center;}
@@ -74,7 +76,6 @@ html[lang] .sb-app-shell[data-layout=sketch] .sb-ui-button[data-full-width]{widt
 .sk-forgot-password{display:block;margin-left:auto;min-height:36px;color:var(--accent);font-size:11px;text-align:right;}
 .sk-or{position:relative;border-top:1px solid var(--line);margin:20px 0 18px;text-align:center;}
 .sk-or>span{position:relative;top:-10px;background:var(--card);padding:0 12px;font-size:12px;color:var(--muted);}
-.sk-google{color:#4285F4;font-size:18px;font-weight:500;}
 .sk-account-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px;}
 .sk-account-choices .sb-ui-button{padding-inline:9px!important;text-align:left;}
 .sk-account-choices .sb-ui-button-content>span{display:grid;gap:3px;font-size:12px;}

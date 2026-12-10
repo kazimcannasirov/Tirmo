@@ -1,0 +1,165 @@
+import type { MouseEvent } from 'react';
+
+export type SalonBookLogoVariant = 'full' | 'mark';
+export type SalonBookLogoTone = 'dark' | 'light';
+export type SalonBookLogoSize = 'xs' | 'sm' | 'md' | 'lg';
+
+export interface SalonBookLogoProps {
+  /** 'full' renders symbol + "SalonBook" serif wordmark; 'mark' renders only the symbol */
+  variant?: SalonBookLogoVariant;
+  /** 'dark' (default) uses dark espresso for light backgrounds; 'light' uses warm cream for dark backgrounds */
+  tone?: SalonBookLogoTone;
+  /** Preset size scale with explicit pixel dimensions to prevent layout shift (CLS) */
+  size?: SalonBookLogoSize;
+  /** Optional click handler to navigate to the home page; renders an accessible interactive link */
+  onNavigateHome?: () => void;
+  /** Accessible label for interactive logo or standalone non-decorative mark */
+  ariaLabel?: string;
+  /** Marks standalone symbol as decorative when adjacent to a heading */
+  decorative?: boolean;
+  /** Optional subtitle shown below the wordmark on desktop/drawer headers */
+  subtitle?: string;
+  /** Additional classes for outer wrapper */
+  className?: string;
+  /** Eager loading by default for navbar/header brand elements */
+  loading?: 'eager' | 'lazy';
+  /** Optional aria-current attribute for active home link */
+  ariaCurrent?: 'page' | undefined;
+}
+
+const SIZE_CONFIG: Record<
+  SalonBookLogoSize,
+  {
+    px: number;
+    markClass: string;
+    gapClass: string;
+    textClass: string;
+  }
+> = {
+  xs: {
+    px: 22,
+    markClass: 'w-[22px] h-[22px]',
+    gapClass: 'gap-2',
+    textClass: 'text-lg',
+  },
+  sm: {
+    px: 28,
+    markClass: 'w-7 h-7',
+    gapClass: 'gap-2.5',
+    textClass: 'text-xl sm:text-2xl',
+  },
+  md: {
+    px: 34,
+    markClass: 'w-[30px] h-[30px] sm:w-[34px] h-[30px] sm:h-[34px]',
+    gapClass: 'gap-2.5 sm:gap-3',
+    textClass: 'text-2xl sm:text-[1.75rem]',
+  },
+  lg: {
+    px: 44,
+    markClass: 'w-10 h-10 sm:w-11 sm:h-11',
+    gapClass: 'gap-3',
+    textClass: 'text-2xl sm:text-3xl',
+  },
+};
+
+export const SALONBOOK_LOGO_ASSETS: Record<SalonBookLogoTone, string> = {
+  dark: '/salonbook-mark-dark.png',
+  light: '/salonbook-mark-light.png',
+};
+
+export const SALONBOOK_HOME_ARIA_LABEL = 'SalonBook — Ana səhifə';
+
+export function SalonBookLogo({
+  variant = 'full',
+  tone = 'dark',
+  size = 'md',
+  onNavigateHome,
+  ariaLabel,
+  decorative = false,
+  subtitle,
+  className = '',
+  loading = 'eager',
+  ariaCurrent,
+}: SalonBookLogoProps) {
+  const sizeSpec = SIZE_CONFIG[size];
+  const src = SALONBOOK_LOGO_ASSETS[tone];
+  const isInteractive = typeof onNavigateHome === 'function';
+  const hasWordmark = variant === 'full';
+
+  // When rendered alongside the "SalonBook" text, inside an interactive link with aria-label,
+  // or explicitly marked decorative, hide the image from screen readers so it is not read twice.
+  const isMarkDecorative = hasWordmark || isInteractive || decorative;
+
+  const textColorClass =
+    tone === 'light' ? 'text-[color:var(--sb-on-dark)]' : 'text-[color:var(--sb-black)]';
+  const dotColorClass =
+    tone === 'light' ? 'text-[#D8B98A]' : 'text-[#9A6B43]';
+  const subtitleColorClass =
+    tone === 'light' ? 'text-[color:var(--sb-on-dark)]/75' : 'text-[#706154]';
+
+  const content = (
+    <>
+      <img
+        src={src}
+        alt={isMarkDecorative ? '' : (ariaLabel ?? 'SalonBook')}
+        aria-hidden={isMarkDecorative ? 'true' : undefined}
+        width={sizeSpec.px}
+        height={sizeSpec.px}
+        loading={loading}
+        decoding="async"
+        draggable={false}
+        className={`${sizeSpec.markClass} object-contain select-none shrink-0`}
+      />
+      {hasWordmark && (
+        <span className="inline-flex items-baseline gap-2.5 min-w-0">
+          <span
+            className={`sb-display ${sizeSpec.textClass} font-semibold tracking-tight leading-none ${textColorClass} truncate`}
+          >
+            SalonBook
+            <span aria-hidden="true" className={dotColorClass}>
+              .
+            </span>
+          </span>
+          {subtitle && (
+            <span
+              className={`hidden xl:inline-block text-xs font-medium tracking-wide ${subtitleColorClass} border-l ${
+                tone === 'light'
+                  ? 'border-[color:var(--sb-border)]'
+                  : 'border-[color:var(--sb-border)]'
+              } pl-3 truncate`}
+            >
+              {subtitle}
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  );
+
+  if (isInteractive) {
+    const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
+      onNavigateHome();
+    };
+
+    return (
+      <a
+        href="#ana-sehife"
+        onClick={handleClick}
+        aria-label={ariaLabel ?? SALONBOOK_HOME_ARIA_LABEL}
+        aria-current={ariaCurrent}
+        className={`sb-logo-link inline-flex items-center ${sizeSpec.gapClass} min-w-0 cursor-pointer focus-visible:outline-none ${className}`.trim()}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <span
+      className={`inline-flex items-center ${sizeSpec.gapClass} min-w-0 ${className}`.trim()}
+    >
+      {content}
+    </span>
+  );
+}
