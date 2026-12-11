@@ -1,4 +1,4 @@
-import { sendBookingTestEmail } from './bookingTestEmail';
+import { sendBookingConfirmationEmail } from './bookingTestEmail';
 import {prepareCustomerPenalty} from './reputation';
 import { hasOwnerRole } from './ownerAuthorization';
 import { requireSalonAccess } from './subscriptions';
@@ -133,12 +133,14 @@ export async function updateBookingStatus(db: BookingDatabase, uid: string, d: a
     if (d.status === 'confirmed') {
       return {
         bookingId: String(d.bookingId),
+        customerUid: typeof b.customerUid === "string" ? b.customerUid : "",
+        salonName: typeof b.salonName === "string" ? b.salonName : "",
         appointmentDate: String(b.appointmentDate),
         appointmentTime: String(b.appointmentTime),
       };
     }
   });
-  if (confirmation) await sendBookingTestEmail(confirmation);
+  if (confirmation) await sendBookingConfirmationEmail(confirmation);
   return { success: true };
 }
 
