@@ -3,7 +3,7 @@ import {CalendarPlus,CheckCircle2,Clock,Info,MapPin} from 'lucide-react';
 import {Button} from './ui/Button.jsx';
 import {RescheduleBookingControl} from './RescheduleBookingControl';
 import {subscribeToCustomerBookings} from '../services/salonService';
-import {bookingCalendarEvent} from '../utils/bookingCalendar';
+import {bookingCalendarEvent,downloadBookingCalendarEvent} from '../utils/bookingCalendar';
 import {BOOKING_STATUS_META} from '../utils/bookingEngine';
 import {formatIsoDateAz} from '../utils/availability';
 import {formatPriceAzn} from '../utils/salonFilters';
@@ -29,18 +29,6 @@ export function BookingResultCard({initialBooking,salon,customerUid,onBookings,o
   const calendar=bookingCalendarEvent(booking,address);
   const mapUrl=salon.address?.trim()?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(salon.name+' '+address):null;
 
-  function downloadCalendar(){
-    if(!calendar)return;
-    const url=URL.createObjectURL(new Blob([calendar],{type:'text/calendar;charset=utf-8'}));
-    const link=document.createElement('a');
-    link.href=url;
-    link.download='tirmo-randevu.ics';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }
-
   return <div className="sk-page sk-confirmed">
     <section className="sk-confirmed-card" aria-labelledby="tirmo-booking-result">
       <div className="sk-confirmed-check" aria-hidden="true"><StatusIcon size={34}/></div>
@@ -59,7 +47,7 @@ export function BookingResultCard({initialBooking,salon,customerUid,onBookings,o
       </dl>
       {onBookings&&<Button variant="primary" fullWidth onClick={onBookings}>{tx('salon.m420c5a78c8')}</Button>}
       <div className="tirmo-booking-result-actions">
-        {calendar&&<Button variant="secondary" iconLeft={CalendarPlus} onClick={downloadCalendar}>{tx('bookingFinish.calendar')}</Button>}
+        {calendar&&<Button variant="secondary" iconLeft={CalendarPlus} onClick={()=>downloadBookingCalendarEvent(calendar)}>{tx('bookingFinish.calendar')}</Button>}
         {mapUrl&&<Button as="a" variant="secondary" iconLeft={MapPin} href={mapUrl} target="_blank" rel="noopener noreferrer">{tx('bookingFinish.map')}</Button>}
       </div>
       {customerUid===booking.customerUid&&<RescheduleBookingControl booking={booking}/>}
