@@ -1,9 +1,0 @@
-SalonBook — düymə və keçidlərin bərpası
-1. İşləyən server terminalında Ctrl+C basın.
-2. ZIP-i çıxarın, QURASDIR.cmd açın. Lazım olsa pəncərədən package.json olan SalonBook qovluğunu seçin.
-3. Layihə terminalında npm run check, sonra npm run dev işlədin.
-4. Brauzeri Ctrl+F5 ilə yeniləyin.
-
-Paket həm son sadələşdirmənin, həm də onun ehtiyat nüsxədən geri qaytarılmış versiyasının üzərinə tətbiq olunur. Qısaldılmış mətnlər, artırılmış boşluqlar və mövcud rəng/şrift sistemi saxlanır. Əvvəlki kateqoriya yeniləməsi əsas götürülüb.
-Fərqli yerli kod varsa quraşdırıcı heç nəyi əvəz etmir. Xəbərdarlığı göndərin.
-Əvvəlki fayllar salonbook-controls-backups içində saxlanır. .env.local, Firestore Rules, backend və məlumatlar dəyişmir. Rules yayımı lazım deyil.
