@@ -1,12 +1,12 @@
 {
   "projectId": "tirmo-test",
-  "appId": "1:422103073698:web:9952fd173af41e81ada8fb",
-  "apiKey": "AIzaSyCB840ygqRl9ToDQ7qjyxpxLVJnEl-BWe0",
+  "appId": "1:61626145840:web:7f3fd592aab035048c61f5",
+  "apiKey": "AIzaSyCPuiIQe47rbCjTS9wTHAB2_BEu9_H-b8c",
   "authDomain": "tirmo-test.firebaseapp.com",
   "firestoreDatabaseId": "(default)",
-  "storageBucket": "top-sentry-wd997.firebasestorage.app",
-  "messagingSenderId": "422103073698",
-  "measurementId": "",
+  "storageBucket": "tirmo-test.firebasestorage.app",
+  "messagingSenderId": "61626145840",
+  "measurementId": "G-R84CPES747",
   "oAuthClientId": "422103073698-3cnu0aadutj7gt5bsqi37o5ld71iqh7m.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
