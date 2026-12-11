@@ -7,12 +7,14 @@ import { useSiteLanguage } from "../i18n/react";
 import { tx } from "../i18n/core";
 import { useEffect, useMemo, useState } from 'react';
 import { Bell } from 'lucide-react';
+import {customerChangeAllowed} from '../utils/cancellationPolicy';
+import {isUpcomingEditableBooking} from './RescheduleBookingControl';
 import type { BookingRecord } from '../types/salon';
 import { buildBookingNotifications, notificationReadKey, parseNotificationReadIds } from '../utils/bookingNotifications';
 import { formatIsoDateAz } from '../utils/availability';
 
-type Props = {uid:string;scope:'owner'|'customer';bookings:BookingRecord[];loading:boolean;error:string|null};
-export function BookingNotificationsPanel({uid,scope,bookings,loading,error}:Props) {
+type Props = {uid:string;scope:'owner'|'customer';bookings:BookingRecord[];loading:boolean;error:string|null;onReschedule?:(bookingId:string)=>void};
+export function BookingNotificationsPanel({uid,scope,bookings,loading,error,onReschedule}:Props) {
   useSiteLanguage();
   const key = notificationReadKey(uid,scope);
   const [now,setNow] = useState(Date.now);
@@ -35,6 +37,9 @@ export function BookingNotificationsPanel({uid,scope,bookings,loading,error}:Pro
   },[key]);
   const notifications=useMemo(()=>buildBookingNotifications(bookings,uid,scope,now),[i18n.language, bookings,uid,scope,now]);
   const readSet=useMemo(()=>new Set(readIds),[i18n.language, readIds]);
+  const editableBookingIds=useMemo(()=>new Set(onReschedule?bookings.filter(booking=>
+    booking.customerUid===uid&&isUpcomingEditableBooking(booking,now)&&customerChangeAllowed(booking,now)
+  ).map(booking=>booking.id):[]),[bookings,now,onReschedule,uid]);
   const unread=notifications.filter(item=>!readSet.has(item.id)).length;
   const markRead=(ids:string[])=>{
     let stored:string[]=[];
@@ -63,6 +68,10 @@ export function BookingNotificationsPanel({uid,scope,bookings,loading,error}:Pro
             </div>
             <p className="text-xs text-[color:var(--sb-muted)] break-words">{item.summary}</p>
             <p className="text-xs text-[color:var(--sb-ink)]">{formatIsoDateAz(item.appointmentDate).longLabel} · {formatClock(item.appointmentTime)} {" " + tx("booking.mdfac46c1dd")}</p>
+            {onReschedule&&editableBookingIds.has(item.bookingId)&&<Button variant="secondary" type="button" onClick={()=>{
+              markRead([item.id]);
+              onReschedule(item.bookingId);
+            }}>{tx('booking.m0d00eda451')}</Button>}
           </li>)}</ul>
           {visibleCount<notifications.length && <Button variant="secondary" type="button" onClick={()=>setVisibleCount(n=>n+20)} className="">{tx("booking.mc8a5304587")}</Button>}
         </>}

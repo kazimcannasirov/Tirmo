@@ -4,12 +4,17 @@ import {systemText} from "../i18n/core";
 import { useSiteLanguage } from "../i18n/react";
 import { tx } from "../i18n/core";
 import { customerChangeAllowed } from '../utils/cancellationPolicy';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { BookingRecord } from '../types/salon';
 import { callBookingApi } from '../services/bookingApi';
 import { formatIsoDateAz, getBakuClock } from '../utils/availability';
 
-export function RescheduleBookingControl({ booking, disabled = false, isOwner = false }: { booking: BookingRecord; disabled?: boolean; isOwner?: boolean }) {
+export function isUpcomingEditableBooking(booking: BookingRecord, now = Date.now()) {
+  return (booking.status === 'pending' || booking.status === 'confirmed') &&
+    Date.parse(`${booking.appointmentDate}T${booking.appointmentTime}:00+04:00`) > now;
+}
+
+export function RescheduleBookingControl({ booking, disabled = false, isOwner = false, openRequest }: { booking: BookingRecord; disabled?: boolean; isOwner?: boolean; openRequest?: number }) {
   useSiteLanguage();
   const id = useId();
   const [open,setOpen] = useState(false);
@@ -22,8 +27,20 @@ export function RescheduleBookingControl({ booking, disabled = false, isOwner = 
   const [error,setError] = useState('');
   const [success,setSuccess] = useState(false);
   const clock = getBakuClock();
-  const future = booking.appointmentDate > clock.dateIso ||
-    (booking.appointmentDate === clock.dateIso && booking.appointmentTime > `${String(Math.floor(clock.minutesFromMidnight/60)).padStart(2,'0')}:${String(clock.minutesFromMidnight%60).padStart(2,'0')}`);
+  const future = isUpcomingEditableBooking(booking);
+  const allowed = isOwner || (future && customerChangeAllowed(booking));
+  const dateInput = useRef<HTMLInputElement>(null);
+  const handledRequest = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (openRequest === undefined || handledRequest.current === openRequest || !future || !allowed || disabled) return;
+    handledRequest.current = openRequest;
+    setDate(booking.appointmentDate);
+    setSuccess(false);
+    setOpen(true);
+    const frame = requestAnimationFrame(() => dateInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [openRequest, future, allowed, disabled, booking.appointmentDate]);
 
   useEffect(() => {
     if (!open || !date) return;
@@ -40,8 +57,8 @@ export function RescheduleBookingControl({ booking, disabled = false, isOwner = 
     return () => { active = false; };
   },[open,date,booking.id,booking.rescheduleVersion,refresh]);
 
-  if (!['pending','confirmed'].includes(booking.status) || !future) return null;
-  if (!isOwner && !customerChangeAllowed(booking)) return <p className="text-xs text-[color:var(--sb-muted)] max-w-sm">{tx("booking.mf162d9350f")}</p>;
+  if (!future) return null;
+  if (!allowed) return <p className="text-xs text-[color:var(--sb-muted)] max-w-sm">{tx("booking.mf162d9350f")}</p>;
   const unchanged = date === booking.appointmentDate && time === booking.appointmentTime;
   const submit = async () => {
     if (!time || loading || saving || unchanged) return;
@@ -60,7 +77,7 @@ export function RescheduleBookingControl({ booking, disabled = false, isOwner = 
       <p className="text-sm font-semibold text-[color:var(--sb-ink)] sb-heading-small">{tx("booking.m7d0760eedd")}</p>
       <p className="text-xs text-[color:var(--sb-muted)]">{tx("booking.m843d0683f9") + " "}{systemText(formatIsoDateAz(booking.appointmentDate).shortLabel)}, {formatClock(booking.appointmentTime)}{tx("booking.m5664fc9f24")}</p>
       <label className="block text-xs text-[color:var(--sb-ink)]" htmlFor={id+'-date'}>{tx("booking.m1fc3871560")}</label>
-      <input id={id+'-date'} type="date" min={clock.dateIso} value={date} disabled={saving} onChange={e => {if(e.target.value && e.target.validity.valid) setDate(e.target.value);}} className="w-full min-w-0 border border-[color:var(--sb-border)] rounded-[18px] p-2 bg-[var(--sb-card)] text-sm" />
+      <input ref={dateInput} id={id+'-date'} type="date" min={clock.dateIso} value={date} disabled={saving} onChange={e => {if(e.target.value && e.target.validity.valid) setDate(e.target.value);}} className="w-full min-w-0 border border-[color:var(--sb-border)] rounded-[18px] p-2 bg-[var(--sb-card)] text-sm" />
       {loading ? <p role="status" className="text-xs">{tx("booking.m01e948bf4b")}</p> : (slots.length > 0 || !error) && <>
         <label className="block text-xs text-[color:var(--sb-ink)]" htmlFor={id+'-time'}>{tx("booking.me7f38d38f3")}</label>
         <select id={id+'-time'} value={time} disabled={saving || slots.length===0} onChange={e=>setTime(e.target.value)} className="w-full border border-[color:var(--sb-border)] rounded-[18px] p-2 bg-[var(--sb-card)] text-sm">

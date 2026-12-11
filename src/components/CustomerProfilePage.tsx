@@ -80,6 +80,7 @@ export function CustomerProfilePage({ onNavigate,viewTab='profile' }: CustomerPr
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Customer real-time bookings ("Randevularım")
+  const [rescheduleRequest,setRescheduleRequest]=useState<{bookingId:string;sequence:number}|null>(null);
   const [bookingTab,setBookingTab]=useState<'upcoming'|'past'>('upcoming');
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
@@ -245,7 +246,11 @@ export function CustomerProfilePage({ onNavigate,viewTab='profile' }: CustomerPr
     return <article className="sk-customer-booking" key={booking.id}>{salon?<div className="sk-customer-booking-photo"><SalonCoverImage salonId={salon.id} src={salon.coverImage} alt={booking.salonName} className="sk-cover-image"/></div>:<div className="sk-customer-booking-photo sk-booking-placeholder"><Calendar size={32}/></div>}<div className="sk-customer-booking-details"><div><h2>{booking.salonName}</h2><span className={'sk-status '+booking.status}>{systemText(meta.label)}</span></div><p className="sk-customer-booking-date"><Calendar size={16}/><span>{formatDate(new Date(booking.appointmentDate+'T12:00:00+04:00'),{day:'numeric',month:'long',year:'numeric',weekday:'long'})}<time>{formatClock(booking.appointmentTime)}{booking.endTime?'–'+formatClock(booking.endTime):''}</time></span></p><p className="sk-customer-booking-service"><Clock size={16}/>{booking.serviceNames.join(' · ')} · {formatDurationAz(booking.totalDurationMinutes)}</p><p className="sk-customer-booking-staff"><UserIcon size={16}/>{booking.staffName}</p>{booking.note&&<details><summary>{tx('sketch.note')}</summary><p>{booking.note}</p></details>}</div><div className="sk-customer-booking-actions"><strong>{formatPriceAzn(booking.totalPriceAzn)}</strong>{salon&&bookingTab==='past'&&<Button variant="secondary" onClick={()=>onNavigate({name:'profile',salonSlug:salon.slug,
     repeat:{id:booking.id,serviceIds:booking.serviceIds,staffId:booking.staffId}})}>{tx('bookingExtras.repeat')}</Button>}
     {calendar&&<Button variant="secondary" iconLeft={CalendarPlus} onClick={()=>downloadBookingCalendarEvent(calendar)}>{tx('bookingFinish.calendar')}</Button>}
-    <RescheduleBookingControl booking={booking} disabled={cancelling}/>{(booking.status==='pending'||booking.status==='confirmed')&&<Button variant="danger-ghost" disabled={cancelling} loading={cancelling} onClick={()=>void handleCancelBooking(booking)}>{tx('common.m94727eacbd')}</Button>}</div></article>;})}</div>}
-  <details className="sk-booking-policy-details"><summary>{tx('sketch.bookingConditions')}</summary>{[...new Set(bookings.map(b=>cancellationPolicyLabel(b.cancellationNoticeHours)))].map(text=><p key={text}>{text}</p>)}</details><BookingWaitlist key={'waitlist:'+user.uid} uid={user.uid} onNavigate={onNavigate}/><BookingNotificationsPanel key={user.uid} uid={user.uid} scope="customer" bookings={bookings} loading={bookingsLoading} error={bookingsError}/></section>}
+    <RescheduleBookingControl booking={booking} disabled={cancelling} openRequest={rescheduleRequest?.bookingId===booking.id?rescheduleRequest.sequence:undefined}/>{(booking.status==='pending'||booking.status==='confirmed')&&<Button variant="danger-ghost" disabled={cancelling} loading={cancelling} onClick={()=>void handleCancelBooking(booking)}>{tx('common.m94727eacbd')}</Button>}</div></article>;})}</div>}
+  <details className="sk-booking-policy-details"><summary>{tx('sketch.bookingConditions')}</summary>{[...new Set(bookings.map(b=>cancellationPolicyLabel(b.cancellationNoticeHours)))].map(text=><p key={text}>{text}</p>)}</details><BookingWaitlist key={'waitlist:'+user.uid} uid={user.uid} onNavigate={onNavigate}/><BookingNotificationsPanel key={user.uid} uid={user.uid} scope="customer" bookings={bookings} loading={bookingsLoading} error={bookingsError}
+    onReschedule={bookingId=>{
+      setBookingTab('upcoming');
+      setRescheduleRequest(previous=>({bookingId,sequence:(previous?.sequence??0)+1}));
+    }}/></section>}
  </div></div></div>;
 }
