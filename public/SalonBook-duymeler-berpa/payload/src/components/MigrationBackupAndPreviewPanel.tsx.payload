@@ -1,0 +1,1011 @@
+import { Reveal } from './Reveal';
+import { useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Code2,
+  Database,
+  Download,
+  Eye,
+  FileJson,
+  HardDriveDownload,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
+import { FIREBASE_DATABASE_ID } from '../firebase';
+import {
+  BookingsBackupFetchError,
+  fetchBookingsAndSlotLocksForBackup,
+  fetchFullRawSalonsForBackupAndPreview,
+} from '../services/adminService';
+import {
+  NON_ATOMIC_BACKUP_NOTICE_AZ,
+  formatBackupByteSizeAz,
+  mapBookingsBackupErrorAz,
+  minutesToHHMM,
+  prepareBackupAndMigrationPreview,
+  prepareBookingsAndSlotLocksBackup,
+  type PreparedBackupAndPreview,
+  type PreparedBookingsBackup,
+  type SalonMigrationPreviewItem,
+} from '../utils/migrationBackup';
+import { mapReadinessCheckErrorAz } from '../utils/migrationReadiness';
+import { STAFF_WEEK_DAYS } from '../utils/salonScheduling';
+
+interface MigrationBackupAndPreviewPanelProps {
+  isVerifiedAdmin: boolean;
+}
+
+export function MigrationBackupAndPreviewPanel({
+  isVerifiedAdmin,
+}: MigrationBackupAndPreviewPanelProps) {
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [prepared, setPrepared] = useState<PreparedBackupAndPreview | null>(
+    null
+  );
+  const [selectedSalonId, setSelectedSalonId] = useState<string | null>(null);
+  const [showRawJsonComparison, setShowRawJsonComparison] = useState(false);
+  const [downloadedAtLabel, setDownloadedAtLabel] = useState<string | null>(
+    null
+  );
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [bookingsErrorMsg, setBookingsErrorMsg] = useState<string | null>(null);
+  const [bookingsPrepared, setBookingsPrepared] =
+    useState<PreparedBookingsBackup | null>(null);
+  const [bookingsDownloadedAtLabel, setBookingsDownloadedAtLabel] = useState<
+    string | null
+  >(null);
+
+  const selectedPreview: SalonMigrationPreviewItem | null = useMemo(() => {
+    if (!prepared || prepared.previews.length === 0) return null;
+    if (selectedSalonId) {
+      return (
+        prepared.previews.find((p) => p.salonId === selectedSalonId) ??
+        prepared.previews[0]
+      );
+    }
+    return prepared.previews[0];
+  }, [prepared, selectedSalonId]);
+
+  if (!isVerifiedAdmin) {
+    return null;
+  }
+
+  const handlePrepareBackupAndPreview = async () => {
+    if (!isVerifiedAdmin || loading) return;
+    setLoading(true);
+    setErrorMsg(null);
+    setDownloadedAtLabel(null);
+
+    try {
+      const rawDocs = await fetchFullRawSalonsForBackupAndPreview();
+      const result = prepareBackupAndMigrationPreview(rawDocs, {
+        databaseId: FIREBASE_DATABASE_ID,
+      });
+      setPrepared(result);
+      setSelectedSalonId(result.previews[0]?.salonId ?? null);
+    } catch (error) {
+      setPrepared(null);
+      setSelectedSalonId(null);
+      setErrorMsg(mapReadinessCheckErrorAz(error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDownloadJsonBackup = () => {
+    if (!isVerifiedAdmin || !prepared) return;
+
+    const blob = new Blob([prepared.jsonString], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = prepared.suggestedFileName;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+
+    setDownloadedAtLabel(
+      new Date().toLocaleTimeString('az-AZ', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    );
+  };
+
+  const handlePrepareBookingsBackup = async () => {
+    if (!isVerifiedAdmin || bookingsLoading) return;
+    setBookingsLoading(true);
+    setBookingsErrorMsg(null);
+    setBookingsDownloadedAtLabel(null);
+    setBookingsPrepared(null);
+
+    try {
+      const rawCollections = await fetchBookingsAndSlotLocksForBackup();
+      const result = prepareBookingsAndSlotLocksBackup(rawCollections, {
+        databaseId: FIREBASE_DATABASE_ID,
+      });
+      setBookingsPrepared(result);
+    } catch (error) {
+      setBookingsPrepared(null);
+      if (error instanceof BookingsBackupFetchError) {
+        setBookingsErrorMsg(error.message);
+      } else {
+        setBookingsErrorMsg(mapBookingsBackupErrorAz(error).message);
+      }
+    } finally {
+      setBookingsLoading(false);
+    }
+  };
+
+  const handleDownloadBookingsJsonBackup = () => {
+    if (
+      !isVerifiedAdmin ||
+      !bookingsPrepared ||
+      !bookingsPrepared.integrity.isValid
+    ) {
+      return;
+    }
+
+    const blob = new Blob([bookingsPrepared.jsonString], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = bookingsPrepared.suggestedFileName;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+
+    setBookingsDownloadedAtLabel(
+      new Date().toLocaleTimeString('az-AZ', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    );
+  };
+
+  const preservationItems = selectedPreview
+    ? [
+        {
+          label: 'Xidmət ID-ləri',
+          ok: selectedPreview.preservation.servicesPreserved,
+        },
+        {
+          label: 'Usta ID-ləri',
+          ok: selectedPreview.preservation.staffPreserved,
+        },
+        {
+          label: 'AZN qiymətlər',
+          ok: selectedPreview.preservation.pricesPreserved,
+        },
+        {
+          label: 'Dəqiqə müddətləri',
+          ok: selectedPreview.preservation.durationsPreserved,
+        },
+        {
+          label: 'İş cədvəlləri (scheduleByDay)',
+          ok: selectedPreview.preservation.schedulesPreserved,
+        },
+        {
+          label: 'İxtisas əlaqələri',
+          ok: selectedPreview.preservation.qualificationsPreserved,
+        },
+        {
+          label: 'Salon saatlarından kənar icazə',
+          ok: selectedPreview.preservation.outsideHoursPermissionsPreserved,
+        },
+      ]
+    : [];
+
+  return (
+    <section
+      aria-labelledby="migration-backup-heading"
+      className="bg-[#FDFBF7] border border-[#392B26]/15 rounded-md p-5 sm:p-6 space-y-5 sb-panel"
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8C6D46]">
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              Yalnız oxuma rejimi · Baza dəyişdirilmir · Xarici servisə
+              göndərilmir
+            </span>
+          </div>
+          <Reveal as="h3"
+            id="migration-backup-heading"
+            className="text-lg font-bold text-[#392B26] sb-heading-small"
+          >
+            Məlumatların ehtiyat nüsxəsi
+          </Reveal>
+          <p className="sb-copy text-xs sm:text-sm text-[#65554F] max-w-2xl">Lokal ehtiyat nüsxə yaradın və struktur önizləməsinə baxın.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handlePrepareBackupAndPreview()}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#392B26] rounded-md transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {loading ? (
+              <RefreshCw className="w-4 h-4 sb-spinner-icon" aria-hidden="true" />
+            ) : (
+              <Eye className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>
+              {loading
+                ? 'Hazırlanır...'
+                : prepared
+                ? 'Nüsxə və önizləməni yenilə'
+                : 'Nüsxə və önizləməni hazırla'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadJsonBackup}
+            disabled={!prepared || loading}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#302921] rounded-md transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>JSON ehtiyat nüsxəsini endir</span>
+          </button>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="bg-[#D44D3F]/10 border border-[#D44D3F]/30 rounded-md p-4 flex items-start gap-3 text-xs sm:text-sm text-[#B3392D]"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-semibold">
+              Ehtiyat nüsxə və önizləmə hazırlanmadı
+            </p>
+            <p>{errorMsg}</p>
+          </div>
+        </div>
+      )}
+
+      {prepared && (
+        <div className="space-y-5 pt-4 border-t border-[#392B26]/12">
+          {/* Local download confirmation */}
+          {downloadedAtLabel && (
+            <div
+              role="status"
+              className="bg-[#F4EDE3] border border-[#AD8B60]/50 rounded-md p-3.5 flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#392B26]"
+            >
+              <HardDriveDownload
+                className="w-4 h-4 text-[#2D6A4F] shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Lokal JSON ehtiyat nüsxəsi ({prepared.suggestedFileName}) saat{' '}
+                <span className="tabular-nums font-semibold">
+                  {downloadedAtLabel}
+                </span>{' '}
+                üçün cihazınıza endirildi. Cloud Firestore bazasında heç bir
+                yazılış edilməyib.
+              </span>
+            </div>
+          )}
+
+          {/* Backup summary metrics */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+              <p className="text-xs font-semibold text-[#65554F]">
+                Ehtiyat nüsxədəki salonlar
+              </p>
+              <p className="text-2xl font-bold text-[#392B26] tabular-nums">
+                {prepared.bundle.documentCount}
+              </p>
+              <p className="text-[11px] text-[#65554F] font-mono">
+                Ölçü: {formatBackupByteSizeAz(prepared.byteSize)}
+              </p>
+            </div>
+
+            <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+              <p className="text-xs font-semibold text-[#65554F]">
+                Tam qorunan önizləmə
+              </p>
+              <p className="text-2xl font-bold text-[#2D6A4F] tabular-nums">
+                {prepared.bundle.integritySummary.readySalonsCount}
+              </p>
+              <p className="text-[11px] text-[#65554F]">
+                Bütün ID və cədvəllər uyğundur
+              </p>
+            </div>
+
+            <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+              <p className="text-xs font-semibold text-[#65554F]">
+                Xəta / itki riski
+              </p>
+              <p
+                className={`text-2xl font-bold tabular-nums ${
+                  prepared.bundle.integritySummary.preservationErrorsCount > 0 ||
+                  prepared.bundle.integritySummary.attentionRequiredCount > 0
+                    ? 'text-[#B3392D]'
+                    : 'text-[#392B26]'
+                }`}
+              >
+                {prepared.bundle.integritySummary.preservationErrorsCount}
+              </p>
+              <p className="text-[11px] text-[#65554F]">
+                Diqqət tələb edən:{' '}
+                {prepared.bundle.integritySummary.attentionRequiredCount}
+              </p>
+            </div>
+
+            <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+              <p className="text-xs font-semibold text-[#65554F]">
+                Hazırlanma vaxtı (UTC)
+              </p>
+              <p className="text-xs font-mono font-semibold text-[#392B26] break-all pt-1">
+                {prepared.bundle.exportedAtIso}
+              </p>
+              <p className="text-[11px] text-[#65554F] font-mono">
+                {prepared.bundle.schemaVersion}
+              </p>
+            </div>
+          </div>
+
+          {prepared.previews.length === 0 ? (
+            <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-5 text-sm text-[#65554F]">
+              Cloud Firestore bazasında ehtiyat nüsxə və önizləmə üçün salon
+              sənədi tapılmadı.
+            </div>
+          ) : (
+            selectedPreview && (
+              <div className="space-y-4">
+                {/* Salon selector & raw JSON toggle */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-3.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label
+                      htmlFor="backup-preview-salon-select"
+                      className="text-xs font-semibold text-[#392B26]"
+                    >
+                      Miqrasiya önizləməsi üçün salon:
+                    </label>
+                    <select
+                      id="backup-preview-salon-select"
+                      value={selectedPreview.salonId}
+                      onChange={(e) => setSelectedSalonId(e.target.value)}
+                      className="h-9 px-3 text-xs sm:text-sm font-semibold bg-[#FDFBF7] border border-[#392B26]/20 rounded-md text-[#392B26]"
+                    >
+                      {prepared.previews.map((p) => (
+                        <option key={p.salonId} value={p.salonId}>
+                          {p.salonName} ({p.salonId}) —{' '}
+                          {p.status === 'ready' ? 'Hazırdır' : 'Diqqət tələb edir'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowRawJsonComparison((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#392B26] bg-[#FDFBF7] border border-[#392B26]/20 rounded-md transition-colors cursor-pointer self-start sm:self-auto"
+                  >
+                    <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>
+                      {showRawJsonComparison
+                        ? 'Struktur cədvəlini göstər'
+                        : 'Xam JSON müqayisəsini göstər'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Data Preservation Verification Strip */}
+                <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <FileJson
+                        className="w-4 h-4 text-[#8C6D46]"
+                        aria-hidden="true"
+                      />
+                      <h4 className="text-sm font-bold text-[#392B26]">
+                        Məlumatların qorunması yoxlaması —{' '}
+                        {selectedPreview.salonName}
+                      </h4>
+                    </div>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-sm border ${
+                        selectedPreview.status === 'ready'
+                          ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+                          : 'bg-[#D44D3F]/10 text-[#B3392D] border-[#D44D3F]/35'
+                      }`}
+                    >
+                      {selectedPreview.status === 'ready'
+                        ? 'Məlumat itkisi yoxdur'
+                        : 'Validasiya xətası var'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {preservationItems.map((check) => (
+                      <div
+                        key={check.label}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-sm border text-xs ${
+                          check.ok
+                            ? 'bg-[#FDFBF7] border-[#392B26]/12 text-[#392B26]'
+                            : 'bg-[#D44D3F]/10 border-[#D44D3F]/35 text-[#B3392D]'
+                        }`}
+                      >
+                        {check.ok ? (
+                          <CheckCircle2
+                            className="w-3.5 h-3.5 text-[#2D6A4F] shrink-0"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <AlertTriangle
+                            className="w-3.5 h-3.5 text-[#B3392D] shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="font-medium">{check.label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Validation errors if any data would be lost or altered */}
+                  {(selectedPreview.preservation.issues.length > 0 ||
+                    selectedPreview.transformErrors.length > 0 ||
+                    selectedPreview.transformWarnings.length > 0) && (
+                    <div
+                      role="alert"
+                      className="bg-[#D44D3F]/8 border border-[#D44D3F]/30 rounded-md p-3.5 space-y-2"
+                    >
+                      <p className="text-xs font-bold text-[#B3392D]">
+                        Aşkarlanan validasiya və ya məlumat uyğunsuzluğu (
+                        {selectedPreview.preservation.issues.length +
+                          selectedPreview.transformErrors.length +
+                          selectedPreview.transformWarnings.length}
+                        ):
+                      </p>
+                      <ul className="space-y-1.5 text-xs text-[#392B26]">
+                        {selectedPreview.preservation.issues.map((iss, idx) => (
+                          <li
+                            key={`pres-${iss.code}-${idx}`}
+                            className="bg-[#FDFBF7] border border-[#D44D3F]/25 rounded-sm px-2.5 py-1.5"
+                          >
+                            <code className="font-mono text-[11px] text-[#B3392D] mr-2">
+                              [{iss.code}]
+                            </code>
+                            <span className="font-mono text-[11px] text-[#65554F] mr-2">
+                              {iss.path}:
+                            </span>
+                            <span>{iss.message}</span>
+                          </li>
+                        ))}
+                        {selectedPreview.transformErrors.map((err, idx) => (
+                          <li
+                            key={`terr-${err.code}-${idx}`}
+                            className="bg-[#FDFBF7] border border-[#D44D3F]/25 rounded-sm px-2.5 py-1.5"
+                          >
+                            <code className="font-mono text-[11px] text-[#B3392D] mr-2">
+                              [{err.code}]
+                            </code>
+                            <span className="font-mono text-[11px] text-[#65554F] mr-2">
+                              {err.path}:
+                            </span>
+                            <span>{err.message}</span>
+                          </li>
+                        ))}
+                        {selectedPreview.transformWarnings.map((warn, idx) => (
+                          <li
+                            key={`twarn-${warn.code}-${idx}`}
+                            className="bg-[#FDFBF7] border border-[#AD8B60]/40 rounded-sm px-2.5 py-1.5"
+                          >
+                            <code className="font-mono text-[11px] text-[#6B5030] mr-2">
+                              [{warn.code}]
+                            </code>
+                            <span className="font-mono text-[11px] text-[#65554F] mr-2">
+                              {warn.path}:
+                            </span>
+                            <span>{warn.message}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                {/* Side-by-side Read-Only Migration Preview */}
+                {showRawJsonComparison ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="bg-[#FAF6F0] border border-[#392B26]/15 rounded-md p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#392B26]/10">
+                        <h5 className="text-xs font-bold text-[#392B26]">
+                          Mövcud massiv strukturu (services[], staff[])
+                        </h5>
+                        <span className="text-[11px] font-mono text-[#65554F]">
+                          salons/{selectedPreview.salonId}
+                        </span>
+                      </div>
+                      <pre className="text-[11px] font-mono text-[#392B26] bg-[#FDFBF7] border border-[#392B26]/12 rounded-sm p-3 overflow-x-auto max-h-96">
+                        {JSON.stringify(selectedPreview.existing, null, 2)}
+                      </pre>
+                    </div>
+
+                    <div className="bg-[#FAF6F0] border border-[#392B26]/15 rounded-md p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#392B26]/10">
+                        <h5 className="text-xs font-bold text-[#392B26]">
+                          Təklif olunan xəritə (servicesById, staffById,
+                          scheduleByDay)
+                        </h5>
+                        <span className="text-[11px] font-mono text-[#2D6A4F]">
+                          Yalnız önizləmə
+                        </span>
+                      </div>
+                      <pre className="text-[11px] font-mono text-[#392B26] bg-[#FDFBF7] border border-[#392B26]/12 rounded-sm p-3 overflow-x-auto max-h-96">
+                        {JSON.stringify(selectedPreview.proposed, null, 2)}
+                      </pre>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {/* LEFT: Existing Arrays */}
+                    <div className="bg-[#FAF6F0] border border-[#392B26]/15 rounded-md p-4 space-y-4">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#392B26]/10">
+                        <div>
+                          <p className="text-[11px] font-semibold text-[#8C6D46]">
+                            Mövcud verilənlər (Dəyişdirilməyib)
+                          </p>
+                          <h5 className="text-sm font-bold text-[#392B26]">
+                            services[] və staff[] massivləri
+                          </h5>
+                        </div>
+                        <Database
+                          className="w-4 h-4 text-[#8C6D46] shrink-0"
+                          aria-hidden="true"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold text-[#392B26]">
+                          Xidmətlər ({selectedPreview.existing.serviceCount})
+                        </p>
+                        <div className="space-y-1.5">
+                          {(
+                            (selectedPreview.existing.services as Array<
+                              Record<string, unknown>
+                            >) || []
+                          ).map((srv, idx) => (
+                            <div
+                              key={`${String(srv?.id ?? idx)}`}
+                              className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-sm p-2.5 text-xs flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#392B26] truncate">
+                                  {String(srv?.name ?? 'Adsız xidmət')}
+                                </p>
+                                <p className="text-[11px] font-mono text-[#65554F]">
+                                  ID: {String(srv?.id ?? '—')} ·{' '}
+                                  {srv?.isActive === false
+                                    ? 'Deaktiv'
+                                    : 'Aktiv'}
+                                </p>
+                              </div>
+                              <p className="font-semibold text-[#392B26] tabular-nums shrink-0">
+                                {String(srv?.durationMinutes ?? '—')} dəq ·{' '}
+                                {String(srv?.priceAzn ?? '—')} AZN
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 pt-2 border-t border-[#392B26]/10">
+                        <p className="text-xs font-semibold text-[#392B26]">
+                          Ustalar ({selectedPreview.existing.staffCount})
+                        </p>
+                        <div className="space-y-2">
+                          {(
+                            (selectedPreview.existing.staff as Array<
+                              Record<string, unknown>
+                            >) || []
+                          ).map((st, idx) => {
+                            const rawSched = Array.isArray(st?.weeklySchedule)
+                              ? (st.weeklySchedule as Array<
+                                  Record<string, unknown>
+                                >)
+                              : [];
+                            const rawQuals = Array.isArray(
+                              st?.qualifiedServiceIds
+                            )
+                              ? (st.qualifiedServiceIds as string[])
+                              : [];
+                            return (
+                              <div
+                                key={`${String(st?.id ?? idx)}`}
+                                className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-sm p-2.5 text-xs space-y-1.5"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-[#392B26]">
+                                    {String(st?.fullName ?? 'Adsız usta')}
+                                  </span>
+                                  <span className="text-[11px] font-mono text-[#65554F]">
+                                    ID: {String(st?.id ?? '—')}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-[#65554F]">
+                                  Salon saatlarından kənar icazə:{' '}
+                                  <span className="font-semibold text-[#392B26]">
+                                    {st?.allowOutsideSalonHours === true
+                                      ? 'Bəli'
+                                      : st?.allowOutsideSalonHours === false
+                                      ? 'Xeyr'
+                                      : 'Miras (default)'}
+                                  </span>{' '}
+                                  · İxtisas ID-ləri:{' '}
+                                  <span className="font-mono">
+                                    {rawQuals.length > 0
+                                      ? rawQuals.join(', ')
+                                      : 'Hamısı (boş)'}
+                                  </span>
+                                </p>
+                                <p className="text-[11px] font-mono text-[#65554F]">
+                                  weeklySchedule: {rawSched.length} gün qeydi
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* RIGHT: Proposed Keyed Maps */}
+                    <div className="bg-[#FAF6F0] border border-[#392B26]/15 rounded-md p-4 space-y-4">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#392B26]/10">
+                        <div>
+                          <p className="text-[11px] font-semibold text-[#2D6A4F]">
+                            Təklif olunan yeni struktur (Oxuma önizləməsi)
+                          </p>
+                          <h5 className="text-sm font-bold text-[#392B26]">
+                            servicesById, staffById və scheduleByDay
+                          </h5>
+                        </div>
+                        <FileJson
+                          className="w-4 h-4 text-[#2D6A4F] shrink-0"
+                          aria-hidden="true"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold text-[#392B26]">
+                          servicesById (
+                          {Object.keys(selectedPreview.proposed.servicesById).length}
+                          )
+                        </p>
+                        <div className="space-y-1.5">
+                          {Object.entries(
+                            selectedPreview.proposed.servicesById
+                          ).map(([srvId, srv]) => (
+                            <div
+                              key={srvId}
+                              className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-sm p-2.5 text-xs flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#392B26] truncate">
+                                  {srv.name}
+                                </p>
+                                <p className="text-[11px] font-mono text-[#2D6A4F]">
+                                  key: &quot;{srvId}&quot; ·{' '}
+                                  {srv.isActive ? 'Aktiv' : 'Deaktiv'}
+                                </p>
+                              </div>
+                              <p className="font-semibold text-[#392B26] tabular-nums shrink-0">
+                                {srv.durationMinutes} dəq · {srv.priceAzn} AZN
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 pt-2 border-t border-[#392B26]/10">
+                        <p className="text-xs font-semibold text-[#392B26]">
+                          staffById &amp; scheduleByDay (
+                          {Object.keys(selectedPreview.proposed.staffById).length}
+                          )
+                        </p>
+                        <div className="space-y-2">
+                          {Object.entries(
+                            selectedPreview.proposed.staffById
+                          ).map(([staffId, st]) => (
+                            <div
+                              key={staffId}
+                              className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-sm p-2.5 text-xs space-y-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-[#392B26]">
+                                  {st.fullName}
+                                </span>
+                                <span className="text-[11px] font-mono text-[#2D6A4F]">
+                                  key: &quot;{staffId}&quot;
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#65554F]">
+                                allowOutsideSalonHours:{' '}
+                                <span className="font-mono font-semibold text-[#392B26]">
+                                  {String(st.allowOutsideSalonHours)}
+                                </span>{' '}
+                                · qualifiedServiceIds:{' '}
+                                <span className="font-mono">
+                                  {st.qualifiedServiceIds.length > 0
+                                    ? st.qualifiedServiceIds.join(', ')
+                                    : '[]'}
+                                </span>
+                              </p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] font-mono bg-[#FAF6F0] p-2 rounded-sm border border-[#392B26]/10">
+                                {STAFF_WEEK_DAYS.map((dayMeta) => {
+                                  const d = st.scheduleByDay[dayMeta.dayKey];
+                                  return (
+                                    <div
+                                      key={dayMeta.dayKey}
+                                      className="flex items-center justify-between gap-1 text-[#392B26]"
+                                    >
+                                      <span className="text-[#65554F]">
+                                        {dayMeta.shortLabel}:
+                                      </span>
+                                      <span>
+                                        {d.isDayOff
+                                          ? 'İstirahət'
+                                          : `${minutesToHHMM(d.startMin)}–${minutesToHHMM(
+                                              d.endMin
+                                            )} (${d.startMin}..${d.endMin})`}
+                                        {!d.isDayOff && d.hasBreak
+                                          ? ` [F:${minutesToHHMM(
+                                              d.breakStartMin
+                                            )}–${minutesToHHMM(d.breakEndMin)}]`
+                                          : ''}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          )}
+        </div>
+      )}
+
+      {/* Bookings & SlotLocks Strictly Read-Only Backup Subsection */}
+      <div className="pt-5 border-t border-[#392B26]/12 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8C6D46]">
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Məxfilik qorunur · Müştəri məlumatları ekranda göstərilmir ·
+                Yalnız lokal JSON
+              </span>
+            </div>
+            <h4 className="text-base sm:text-lg font-bold text-[#392B26]">
+              Randevu və slot kilidlərinin ehtiyat nüsxəsi (bookings &amp;
+              slotLocks)
+            </h4>
+            <p className="text-xs sm:text-sm text-[#65554F] max-w-2xl">Randevuları və vaxt kilidlərini lokal ehtiyat nüsxədə saxlayın.</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handlePrepareBookingsBackup()}
+              disabled={bookingsLoading}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#392B26] rounded-md transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {bookingsLoading ? (
+                <RefreshCw
+                  className="w-4 h-4 sb-spinner-icon"
+                  aria-hidden="true"
+                />
+              ) : (
+                <CalendarClock className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>
+                {bookingsLoading
+                  ? 'Oxunur...'
+                  : 'Randevuların ehtiyat nüsxəsini hazırla'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadBookingsJsonBackup}
+              disabled={
+                !bookingsPrepared ||
+                !bookingsPrepared.integrity.isValid ||
+                bookingsLoading
+              }
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#302921] rounded-md transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>Randevu nüsxəsini endir (JSON)</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-[#FAF6F0] border border-[#AD8B60]/45 rounded-md p-3.5 flex items-start gap-2.5 text-xs text-[#65554F]">
+          <AlertTriangle
+            className="w-4 h-4 text-[#8C6D46] shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <p>{NON_ATOMIC_BACKUP_NOTICE_AZ}</p>
+        </div>
+
+        {bookingsErrorMsg && (
+          <div
+            role="alert"
+            className="bg-[#D44D3F]/10 border border-[#D44D3F]/30 rounded-md p-4 flex items-start gap-3 text-xs sm:text-sm text-[#B3392D]"
+          >
+            <AlertCircle
+              className="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Randevu ehtiyat nüsxəsi hazırlanmadı (natamam ixrac ləğv edildi)
+              </p>
+              <p>{bookingsErrorMsg}</p>
+            </div>
+          </div>
+        )}
+
+        {bookingsPrepared && (
+          <div className="space-y-4">
+            {bookingsDownloadedAtLabel && (
+              <div
+                role="status"
+                className="bg-[#F4EDE3] border border-[#AD8B60]/50 rounded-md p-3.5 flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#392B26]"
+              >
+                <HardDriveDownload
+                  className="w-4 h-4 text-[#2D6A4F] shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  Lokal randevu ehtiyat nüsxəsi (
+                  {bookingsPrepared.suggestedFileName}) saat{' '}
+                  <span className="tabular-nums font-semibold">
+                    {bookingsDownloadedAtLabel}
+                  </span>{' '}
+                  üçün cihazınıza endirildi. Müştəri şəxsi məlumatları ekranda
+                  göstərilmədi və bazada dəyişiklik edilmədi.
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+                <p className="text-xs font-semibold text-[#65554F]">
+                  İxrac edilən randevular (bookings)
+                </p>
+                <p className="text-2xl font-bold text-[#392B26] tabular-nums">
+                  {bookingsPrepared.bundle.collections.bookings.documentCount}
+                </p>
+                <p className="text-[11px] text-[#65554F] tabular-nums">
+                  Doğrulanan: {bookingsPrepared.integrity.validBookingsCount}/
+                  {bookingsPrepared.integrity.bookingsCheckedCount}
+                </p>
+              </div>
+
+              <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+                <p className="text-xs font-semibold text-[#65554F]">
+                  İxrac edilən kilidlər (slotLocks)
+                </p>
+                <p className="text-2xl font-bold text-[#392B26] tabular-nums">
+                  {bookingsPrepared.bundle.collections.slotLocks.documentCount}
+                </p>
+                <p className="text-[11px] text-[#65554F] tabular-nums">
+                  Doğrulanan: {bookingsPrepared.integrity.validSlotLocksCount}/
+                  {bookingsPrepared.integrity.slotLocksCheckedCount}
+                </p>
+              </div>
+
+              <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+                <p className="text-xs font-semibold text-[#65554F]">
+                  Bütövlük yoxlaması
+                </p>
+                <p
+                  className={`text-sm font-bold pt-1 ${
+                    bookingsPrepared.integrity.isValid
+                      ? 'text-[#2D6A4F]'
+                      : 'text-[#B3392D]'
+                  }`}
+                >
+                  {bookingsPrepared.integrity.isValid
+                    ? 'Tam təsdiqləndi'
+                    : `${bookingsPrepared.integrity.errors.length} xəta aşkarlandı`}
+                </p>
+                <p className="text-[11px] text-[#65554F] tabular-nums">
+                  Uyğunsuz kilid istinadı:{' '}
+                  {bookingsPrepared.integrity.unmatchedLockReferencesCount}
+                </p>
+              </div>
+
+              <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-4 space-y-1">
+                <p className="text-xs font-semibold text-[#65554F]">
+                  Lokal JSON həcmi və vaxtı
+                </p>
+                <p className="text-sm font-bold text-[#392B26] font-mono pt-1">
+                  {formatBackupByteSizeAz(bookingsPrepared.byteSize)}
+                </p>
+                <p className="text-[11px] font-mono text-[#65554F] break-all">
+                  {bookingsPrepared.bundle.exportedAtIso}
+                </p>
+              </div>
+            </div>
+
+            {(!bookingsPrepared.integrity.isValid ||
+              bookingsPrepared.integrity.warnings.length > 0) && (
+              <div
+                role={bookingsPrepared.integrity.isValid ? 'status' : 'alert'}
+                className={`rounded-md p-3.5 space-y-2 border ${
+                  bookingsPrepared.integrity.isValid
+                    ? 'bg-[#FAF6F0] border-[#AD8B60]/45'
+                    : 'bg-[#D44D3F]/10 border-[#D44D3F]/30'
+                }`}
+              >
+                <p
+                  className={`text-xs font-bold ${
+                    bookingsPrepared.integrity.isValid
+                      ? 'text-[#6B5030]'
+                      : 'text-[#B3392D]'
+                  }`}
+                >
+                  {bookingsPrepared.integrity.isValid
+                    ? `Xəbərdarlıq (${bookingsPrepared.integrity.warnings.length}):`
+                    : `Məlumat bütövlüyü xətası (${bookingsPrepared.integrity.errors.length}) — natamam və ya zədələnmiş ixrac endirilmir:`}
+                </p>
+                <ul className="space-y-1.5 text-xs text-[#392B26]">
+                  {[
+                    ...bookingsPrepared.integrity.errors,
+                    ...bookingsPrepared.integrity.warnings,
+                  ].map((iss, idx) => (
+                    <li
+                      key={`${iss.collection}-${iss.code}-${idx}`}
+                      className="bg-[#FDFBF7] border border-[#392B26]/15 rounded-sm px-2.5 py-1.5"
+                    >
+                      <code className="font-mono text-[11px] text-[#B3392D] mr-2">
+                        [{iss.code}]
+                      </code>
+                      <span className="font-mono text-[11px] text-[#65554F] mr-2">
+                        {iss.path}:
+                      </span>
+                      <span>{iss.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

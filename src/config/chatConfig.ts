@@ -14,7 +14,24 @@ export const CHAT_ACTIONS = {
 export type ChatAction = keyof typeof CHAT_ACTIONS;
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 export interface ChatReply { text: string; actions: ChatAction[]; contact: boolean; source: 'faq' | 'gemini' }
-export const CHAT_CHIPS = [tx("chat.mc7679d4531"), tx("chat.m8fc602d6c3"), tx("chat.m39ddd99543"), tx("chat.mc4f8583df4"), tx("chat.m546102c6a5")];
+export const CHAT_CHIPS = [
+  {key:'chat.mc7679d4531'},
+  {key:'chat.m336c1d2931',action:'directory'},
+  {key:'chat.m39ddd99543'},
+  {key:'chat.mc4f8583df4'},
+  {key:'chat.m546102c6a5'},
+] as const satisfies ReadonlyArray<{key:string;action?:ChatAction}>;
+
+const catalogCommands = new Set([
+  'salonlari tap','salonlari goster','salonlara bax','salonlara apar','salonlari bul','salonlara goz at',
+  'find salons','show salons','browse salons','найди салоны','покажи салоны','посмотреть салоны',
+]);
+export function chatNavigationAction(message:string):ChatAction|undefined {
+  const normalized=message.trim().toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC')
+    .replace(/ı/g,'i').replace(/ə/g,'e').replace(/[.!?]+$/u,'').trim().replace(/\s+/gu,' ');
+  return catalogCommands.has(normalized)?'directory':undefined;
+}
+
 export function isChatAction(value: unknown): value is ChatAction {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(CHAT_ACTIONS, value);
 }

@@ -11,73 +11,115 @@ type Photos={images:string[];salonName:string};
 export function SalonPhotoCarousel({images,salonName,initialIndex=0,onOpen}:Photos&{
   initialIndex?:number;onOpen?:(index:number)=>void;
 }){
-  const [selected,setSelected]=useState(initialIndex);
-  const region=useRef<HTMLElement>(null);
-  const track=useRef<HTMLDivElement>(null);
   const total=images.length;
+  const loop=total>1;
+  const lead=loop?2:0;
+  const [selected,setSelected]=useState(initialIndex);
+  const track=useRef<HTMLDivElement>(null);
+  const position=useRef(initialIndex+lead);
+  const target=useRef<number|null>(null);
+  const settleTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const slides=loop?[...images.slice(-lead),...images,...images.slice(0,lead)]:images;
 
-  function center(index:number,behavior:ScrollBehavior){
+  function logicalIndex(physical:number) {
+    return loop?(physical-lead+total)%total:physical;
+  }
+
+  function center(index:number,behavior:ScrollBehavior) {
     const viewport=track.current;
     const slide=viewport?.children[index] as HTMLElement|undefined;
     if(viewport&&slide)viewport.scrollTo({left:slide.offsetLeft+(slide.offsetWidth-viewport.clientWidth)/2,behavior});
   }
 
   useLayoutEffect(()=>{
-    center(initialIndex,'instant');
-  },[initialIndex]);
+    position.current=initialIndex+lead;
+    target.current=null;
+    setSelected(initialIndex);
+    center(position.current,'instant');
+    return ()=>clearTimeout(settleTimer.current);
+  },[initialIndex,lead]);
 
-  function select(index:number){
-    if(total<2||(!onOpen&&(index<0||index>=total)))return;
-    const next=(index+total)%total;
-    const focused=document.activeElement;
-    if(!onOpen&&focused instanceof HTMLElement&&
-      ((next===0&&focused.dataset.photoDirection==='previous')||(next===total-1&&focused.dataset.photoDirection==='next'))){
-      region.current?.focus({preventScroll:true});
-    }
-    setSelected(next);
-    const jump=next!==index||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    center(next,jump?'instant':'smooth');
+  function rebase(physical:number) {
+    if (!loop || (physical>=lead&&physical<lead+total)) return physical;
+    const actual=logicalIndex(physical)+lead;
+    center(actual,'instant');
+    return actual;
   }
 
-  function onScroll(){
+  function move(physical:number) {
+    target.current=physical;
+    setSelected(logicalIndex(physical));
+    const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    center(physical,reduce?'instant':'smooth');
+    scheduleSettle();
+  }
+
+  function step(direction:number) {
+    const from=rebase(target.current??nearestSlide());
+    move(from+direction);
+  }
+
+  function nearestSlide() {
     const viewport=track.current;
-    if(!viewport)return;
+    if(!viewport)return position.current;
     const mid=viewport.scrollLeft+viewport.clientWidth/2;
-    const index=Array.from(viewport.children).findIndex(node=>{
+    let closest=0;
+    let distance=Infinity;
+    Array.from(viewport.children).forEach((node,index)=>{
       const slide=node as HTMLElement;
-      return Math.abs(slide.offsetLeft+slide.offsetWidth/2-mid)<=slide.offsetWidth/2;
+      const gap=Math.abs(slide.offsetLeft+slide.offsetWidth/2-mid);
+      if(gap<distance){distance=gap;closest=index;}
     });
-    if(index>=0)setSelected(index);
+    return closest;
   }
 
-  return <section ref={region} tabIndex={-1}
+  function scheduleSettle() {
+    clearTimeout(settleTimer.current);
+    settleTimer.current=setTimeout(()=>{
+      const physical=nearestSlide();
+      target.current=null;
+      position.current=rebase(physical);
+      setSelected(logicalIndex(physical));
+    },150);
+  }
+
+  function onScroll() {
+    if(target.current===null)setSelected(logicalIndex(nearestSlide()));
+    scheduleSettle();
+  }
+
+  return <section tabIndex={-1}
     className={onOpen?'tirmo-photo-carousel tirmo-photo-carousel-inline':'tirmo-photo-carousel'}
     aria-label={tx('photoGallery.title',{salon:salonName})}
     onKeyDown={event=>{
-      if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+      if(!loop||(event.key!=='ArrowLeft'&&event.key!=='ArrowRight'))return;
       event.preventDefault();
-      select(selected+(event.key==='ArrowLeft'?-1:1));
+      step(event.key==='ArrowLeft'?-1:1);
     }}>
     <div className="tirmo-photo-track" ref={track} onScroll={onScroll} data-single={total===1}>
-      {images.map((src,index)=>{
+      {slides.map((src,physical)=>{
+        const index=logicalIndex(physical);
+        const clone=loop&&(physical<lead||physical>=lead+total);
         const label=tx('photoGallery.image',{salon:salonName,index:formatNumber(index+1)});
-        const photo=<ImageWithFallback src={src} alt={onOpen?'':label}
+        const photo=<ImageWithFallback src={src} alt={onOpen||clone?'':label}
           loading={index===initialIndex?'eager':'lazy'} width={960} height={720} animateImage={false}/>;
-        return <div className="tirmo-photo-slide" data-current={index===selected} key={src}>
-          {onOpen?<button className="tirmo-photo-enlarge" type="button" tabIndex={selected===index?0:-1}
-            aria-label={label} aria-haspopup="dialog" onClick={()=>onOpen(index)}>{photo}</button>:photo}
+        return <div className="tirmo-photo-slide" data-current={index===selected} data-clone={clone||undefined}
+          aria-hidden={clone||undefined} key={physical}>
+          {onOpen?(clone?<span className="tirmo-photo-enlarge">{photo}</span>
+            :<button className="tirmo-photo-enlarge" type="button" tabIndex={selected===index?0:-1}
+              aria-label={label} aria-haspopup="dialog" onClick={()=>onOpen(index)}>{photo}</button>):photo}
         </div>;
       })}
     </div>
     {total>1&&<footer>
-      <Button data-photo-direction="previous" variant="secondary" iconOnly iconLeft={ArrowLeft} disabled={!onOpen&&selected===0}
-        aria-label={tx('photoGallery.previous')} onClick={()=>select(selected-1)}/>
+      <Button data-photo-direction="previous" variant="secondary" iconOnly iconLeft={ArrowLeft}
+        aria-label={tx('photoGallery.previous')} onClick={()=>step(-1)}/>
       <div className="tirmo-photo-dots">
         {images.map((src,index)=><button key={src} type="button" aria-pressed={index===selected}
-          aria-label={tx('photoGallery.image',{salon:salonName,index:formatNumber(index+1)})} onClick={()=>select(index)}/>)}
+          aria-label={tx('photoGallery.image',{salon:salonName,index:formatNumber(index+1)})} onClick={()=>move(index+lead)}/>)}
       </div>
-      <Button data-photo-direction="next" variant="secondary" iconOnly iconLeft={ArrowRight} disabled={!onOpen&&selected===total-1}
-        aria-label={tx('photoGallery.next')} onClick={()=>select(selected+1)}/>
+      <Button data-photo-direction="next" variant="secondary" iconOnly iconLeft={ArrowRight}
+        aria-label={tx('photoGallery.next')} onClick={()=>step(1)}/>
     </footer>}
     <p aria-live="polite" className="tirmo-photo-count">{formatNumber(selected+1)} / {formatNumber(total)}</p>
   </section>;

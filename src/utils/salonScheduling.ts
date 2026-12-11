@@ -315,6 +315,8 @@ export function sanitizeStaffMembers(
       id: sanitizeId(member.id || `staff-${index + 1}`),
       salonId: cleanSalonId,
       fullName: clampText(member.fullName, 80),
+      ...(member.bio?.trim()?{bio:clampText(member.bio,600)}:{}),
+      ...(member.qualifiedServiceIds?.length?{qualifiedServiceIds:member.qualifiedServiceIds}:{}),
       role: clampText(member.role, 80),
       experienceYears: exp,
       rating,

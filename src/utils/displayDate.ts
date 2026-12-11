@@ -19,6 +19,12 @@ function formatter(lang:Language,options:Intl.DateTimeFormatOptions) {
  if(!value){value=new Intl.DateTimeFormat(LOCALES[lang],{timeZone:'Asia/Baku',calendar:'gregory',numberingSystem:'latn',...options});cached.set(key,value);}return value;
 }
 function capitalize(value:string,lang:Language) {return value.charAt(0).toLocaleUpperCase(LOCALES[lang])+value.slice(1);}
+const RUSSIAN_MONTH_HEADINGS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+export function displayCalendarMonth(year:number, month:number, language:string):string {
+ const lang:Language=Object.hasOwn(LOCALES,language)?language as Language:'az';
+ const name=lang==='ru'?RUSSIAN_MONTH_HEADINGS[month-1]:MONTHS[lang][month-1];
+ return `${capitalize(name,lang)} ${year}`;
+}
 export function displayDateParts(value:Date,language:string) {
  const lang:Language=language in LOCALES?language as Language:'az';
  if(!Number.isFinite(value.getTime()))return null;

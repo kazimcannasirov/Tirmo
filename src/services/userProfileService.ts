@@ -47,6 +47,7 @@ function mapSnapshotToCustomerProfile(
       typeof data.photoURL === 'string' ? data.photoURL : ''
     ),
     phone: String(data.phone ?? ''),
+    age: typeof data.age==='number'&&Number.isSafeInteger(data.age)&&data.age>=0?data.age:undefined,
     role,
     createdAt: parseFirestoreTimestamp(data.createdAt),
     updatedAt: parseFirestoreTimestamp(data.updatedAt),
@@ -173,7 +174,7 @@ export function subscribeToCustomerProfile(
 
 export async function updateCustomerProfileDocument(
   uid: string,
-  input: { displayName: string; phone: string },
+  input: { displayName: string; phone: string; age?: number },
   currentPhotoURL: string
 ): Promise<void> {
   const validation = validateCustomerProfileInput(input);
@@ -195,6 +196,7 @@ export async function updateCustomerProfileDocument(
   try {
     await updateDoc(doc(db, 'users', uid), {
       ...payload,
+      ...(input.age===undefined?{}:{age:input.age}),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

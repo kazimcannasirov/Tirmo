@@ -309,7 +309,7 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-home-actions>.sb-ui-button{min-
 .sk-home-preview-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line);font-size:14px;}.sk-home-preview-row>time{font-variant-numeric:tabular-nums;font-weight:500;}.sk-home-preview-row>div{border-left:2px solid var(--accent);padding-left:14px;min-width:0;}.sk-home-preview-row>div>div{display:flex;justify-content:space-between;align-items:start;gap:8px;font-weight:500;}.sk-home-preview-row p{font-size:12px;color:var(--muted);margin-top:4px;}.sk-home-preview-row .sk-status{font-size:12px;font-weight:400;border-radius:4px;padding:2px 8px;}
 .sk-home-preview>figcaption{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 24px;font-size:12px;color:var(--muted);}
 .sk-home-search{display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:end;background:var(--card);padding:24px;border:1px solid var(--line);border-radius:12px;}
-.sk-home-search label{min-width:0;}.sk-home-search label>span{display:block;font-size:13px;font-weight:500;margin-bottom:8px;}.sk-home-search label>div{height:52px;display:flex;align-items:center;gap:10px;position:relative;padding:0 16px;border:1px solid var(--line);border-radius:8px;}.sk-home-search label>div:focus-within{outline:2px solid var(--accent);outline-offset:2px;}.sk-home-search label svg{color:var(--muted);flex:none;pointer-events:none;}
+.sk-home-search label{min-width:0;}.sk-home-search label>span{display:block;font-size:13px;font-weight:500;margin-bottom:8px;}.sk-home-search label>div{height:52px;display:flex;align-items:center;gap:10px;position:relative;padding:0 16px;border:1px solid var(--line);border-radius:8px;}.sk-home-search label>div:focus-within{outline:1px solid var(--text);outline-offset:-1px;}.sk-home-search label svg{color:var(--muted);flex:none;pointer-events:none;}
 html[lang] .sb-app-shell[data-layout=sketch] .sk-home-search :is(input,select){width:100%;min-width:0;min-height:48px;font-size:16px;background:transparent;border:0;padding:0;box-shadow:none;border-radius:0;outline:0;}.sk-home-search select{appearance:none;padding-right:20px;}.sk-home-select-arrow{position:absolute;right:16px;}
 html[lang] .sb-app-shell[data-layout=sketch] .sk-home-search>.sb-ui-button{min-height:52px;min-width:140px;}
 .sk-home-categories>header{margin:44px 0 20px;}.sb-app-shell[data-layout=sketch] .sk-home-categories h2{font-size:28px;line-height:1.25;letter-spacing:-.02em;font-weight:500;}.sk-home-categories>header p{color:var(--muted);margin-top:8px;font-size:15px;}
@@ -324,7 +324,7 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-owner-sidebar .sb-ui-button{min
 html[lang] .sb-app-shell[data-layout=sketch] .sk-owner-sidebar nav [aria-current=page]{background:var(--success-bg);color:var(--accent);font-weight:500;}
 .sk-owner-topbar{height:80px;padding:12px 32px;}.sk-owner-salon-picker{border-radius:8px;min-height:44px;}.sk-owner-role{font-size:13px;}.sk-owner-content{padding:32px;}.sk-owner-page-description{font-size:14px;color:var(--muted);margin-top:8px;}.sk-owner-content>.sk-page-heading{margin-bottom:28px;}
 .sk-owner-bookings-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;}.sk-owner-bookings-toolbar .sk-day-tabs{display:flex;gap:4px;padding:0;border:0;background:transparent;margin:0;}.sk-owner-bookings-toolbar .sk-day-tabs button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid transparent;border-radius:8px;font-size:14px;white-space:nowrap;color:var(--muted);}.sk-owner-bookings-toolbar .sk-day-tabs button[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--accent);}
-.sk-owner-date-navigation{display:flex;align-items:center;gap:4px;min-width:0;}.sk-owner-date-field{position:relative;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:500;text-align:center;}.sk-owner-date-field>span{padding-inline:8px;}.sk-owner-date-field>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}.sk-owner-date-field:focus-within{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px;}.sk-owner-date-field input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.sk-owner-date-navigation{display:flex;align-items:center;gap:4px;min-width:0;}.sk-owner-date-field{position:relative;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:500;text-align:center;}.sk-owner-date-field>span{padding-inline:8px;}.sk-owner-date-field>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}.sk-owner-date-field:focus-within{outline:1px solid var(--text);outline-offset:-1px;border-radius:8px;}.sk-owner-date-field input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .sk-daily-bookings{border-radius:12px;padding:0;}.sk-daily-bookings>header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;min-height:64px;}.sk-daily-bookings h2{font-weight:500;letter-spacing:normal;}.sk-agenda-count{font-size:12px;color:var(--muted);}
 .sk-owner-booking-table table{table-layout:fixed;font-size:14px;}.sk-owner-booking-table th{background:color-mix(in srgb,var(--bg) 60%,var(--card));color:var(--muted);font-size:12px;font-weight:400;}.sk-owner-booking-table th:nth-child(1){width:10%;}.sk-owner-booking-table th:nth-child(2){width:23%;}.sk-owner-booking-table th:nth-child(3){width:19%;}.sk-owner-booking-table th:nth-child(4){width:12%;}.sk-owner-booking-table th:nth-child(5){width:17%;}.sk-owner-booking-table th:nth-child(6){width:180px;}
 .sk-owner-booking-table :is(th,td){padding:16px 12px;}.sk-owner-booking-table :is(th,td):first-child{padding-left:24px;}.sk-owner-booking-table :is(th,td):last-child{padding-right:24px;}.sk-owner-booking-table td{height:104px;overflow-wrap:anywhere;}.sk-owner-booking-table th{height:48px;}.sk-agenda-time{position:relative;font-variant-numeric:tabular-nums;}.sk-agenda-time time{font-weight:500;}.sk-agenda-time small{display:block;color:var(--muted);font-size:12px;margin-top:4px;}.sk-agenda-time::before{content:'';position:absolute;inset:24px auto 24px 0;width:2px;background:var(--line);}.sk-agenda-row:is(.is-pending,.is-confirmed) .sk-agenda-time::before{background:var(--accent);}.sk-owner-booking-table .sk-table-phone{font-size:12px;margin-top:4px;}.sk-owner-booking-table .sk-status{font-size:12px;font-weight:400;border-radius:4px;white-space:normal;overflow-wrap:normal;}
@@ -438,11 +438,6 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-calendar .sb-calendar-day[aria-
 /* TIRMO_CUSTOMER_PREVIEW_V1_END */
 /* Booking form focus, profile shortcut and working-hours picker. */
 html[lang] .sb-app-shell .sb-floating-field:focus-within::after { opacity: 0; }
-html[lang] .sb-app-shell .sb-floating-field input:focus {
-  border-color: var(--sb-accent);
-  outline: none;
-  box-shadow: 0 0 0 1px var(--sb-accent);
-}
 .sb-nav-avatar {
   display: grid;
   place-items: center;
@@ -485,3 +480,24 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
 }
 .sb-work-time-popover > div { display: grid; gap: 4px; max-height: 180px; overflow-y: auto; overscroll-behavior: contain; }
 .sb-work-time-popover button[aria-pressed=true] { background: var(--sb-accent); color: white; }
+
+/* The owner header keeps navigation and language controls usable at narrow widths. */
+@media (max-width: 900px) {
+  .sk-owner-topbar .sk-owner-mobile-brand {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+
+  .sk-owner-topbar .sk-owner-salon-picker select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .sk-owner-topbar > div:last-child {
+    flex: 0 0 auto;
+  }
+
+  .sk-owner-sidebar.is-open {
+    max-width: calc(100vw - 32px);
+  }
+}

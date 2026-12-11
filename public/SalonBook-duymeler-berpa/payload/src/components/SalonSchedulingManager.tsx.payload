@@ -1,0 +1,1177 @@
+import { Reveal } from './Reveal';
+import { CANCELLATION_NOTICE_HOURS } from '../utils/cancellationPolicy';
+import { StaffTimeOffEditor } from './StaffTimeOffEditor';
+import { useState, type FormEvent } from 'react';
+import {
+  AlertCircle,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Plus,
+  Scissors,
+  Trash2,
+  UserCheck,
+  UserX,
+  Users,
+  X,
+} from 'lucide-react';
+import { updateSalonSchedulingInFirestore } from '../services/salonService';
+import type { BookingRecord, Salon, StaffMember, StaffWorkingDay } from '../types/salon';
+import {
+  DEFAULT_WORKING_HOURS,
+  type SalonServiceDraft,
+} from '../utils/salonRegistration';
+import {
+  createEmptyStaffMember,
+  findStaffShiftsOutsideSalonHours,
+  normalizeStaffWeeklySchedule,
+  validateSalonSchedulingDraft,
+  type SalonSchedulingValidationResult,
+} from '../utils/salonScheduling';
+
+interface SalonSchedulingManagerProps {
+  salon: Salon;
+  bookings: BookingRecord[];
+  bookingsLoading: boolean;
+  bookingsError: string | null;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}
+
+type ManagerTab = 'services' | 'staff' | 'schedules';
+
+export function SalonSchedulingManager({
+  salon,
+  bookings,
+  bookingsLoading,
+  bookingsError,
+  onClose,
+  onSaved,
+}: SalonSchedulingManagerProps) {
+  const initialWorkingHours =
+    salon.workingHours.length > 0
+      ? salon.workingHours.map((w) => ({ ...w }))
+      : DEFAULT_WORKING_HOURS.map((w) => ({ ...w }));
+
+  const [cancellationNoticeHours,setCancellationNoticeHours] = useState(salon.cancellationNoticeHours ?? 0);
+  const [activeTab, setActiveTab] = useState<ManagerTab>('services');
+
+  const [services, setServices] = useState<SalonServiceDraft[]>(() =>
+    salon.services.length > 0
+      ? salon.services.map((s) => ({
+          id: s.id,
+          category: s.category,
+          name: s.name,
+          description: s.description,
+          durationMinutes: s.durationMinutes,
+          priceAzn: s.priceAzn,
+          isActive: s.isActive !== false,
+        }))
+      : [
+          {
+            id: `srv-${Date.now().toString(36)}`,
+            category: 'Əsas xidmət',
+            name: '',
+            description: '',
+            durationMinutes: 45,
+            priceAzn: 25,
+            isActive: true,
+          },
+        ]
+  );
+
+  const [staff, setStaff] = useState<StaffMember[]>(() =>
+    salon.staff.map((m) => ({
+      ...m,
+      isActive: m.isActive !== false,
+      allowOutsideSalonHours:
+        m.allowOutsideSalonHours === true ||
+        salon.allowOutsideSalonHours === true,
+      weeklySchedule: normalizeStaffWeeklySchedule(
+        m.weeklySchedule,
+        initialWorkingHours
+      ),
+    }))
+  );
+
+  const [workingHours, setWorkingHours] = useState(initialWorkingHours);
+  const [selectedScheduleStaffId, setSelectedScheduleStaffId] = useState<
+    string | null
+  >(() => salon.staff[0]?.id ?? null);
+
+  const [validation, setValidation] =
+    useState<SalonSchedulingValidationResult | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const clearStatus = () => {
+    setSaveError(null);
+    setSaveSuccess(false);
+  };
+
+  // --- Services Handlers ---
+  const handleAddService = () => {
+    if (services.length >= 20) return;
+    clearStatus();
+    setServices((prev) => [
+      ...prev,
+      {
+        id: `srv-${Date.now().toString(36)}-${prev.length + 1}`,
+        category: 'Əsas xidmət',
+        name: '',
+        description: '',
+        durationMinutes: 45,
+        priceAzn: 30,
+        isActive: true,
+      },
+    ]);
+  };
+
+  const handleUpdateService = (
+    index: number,
+    patch: Partial<SalonServiceDraft>
+  ) => {
+    clearStatus();
+    setServices((prev) =>
+      prev.map((srv, idx) => (idx === index ? { ...srv, ...patch } : srv))
+    );
+  };
+
+  const handleRemoveService = (index: number) => {
+    if (services.length <= 1) return;
+    clearStatus();
+    setServices((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  // --- Staff Handlers ---
+  const handleAddStaff = () => {
+    if (staff.length >= 20) return;
+    clearStatus();
+    const nextMember = createEmptyStaffMember(
+      salon.id,
+      workingHours,
+      `${Date.now().toString(36)}-${staff.length + 1}`
+    );
+    setStaff((prev) => [...prev, nextMember]);
+    setSelectedScheduleStaffId(nextMember.id);
+  };
+
+  const handleUpdateStaff = (
+    staffId: string,
+    patch: Partial<StaffMember>
+  ) => {
+    clearStatus();
+    setStaff((prev) =>
+      prev.map((m) => (m.id === staffId ? { ...m, ...patch } : m))
+    );
+  };
+
+  const handleRemoveStaff = (staffId: string) => {
+    clearStatus();
+    setStaff((prev) => {
+      const next = prev.filter((m) => m.id !== staffId);
+      if (selectedScheduleStaffId === staffId) {
+        setSelectedScheduleStaffId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+  };
+
+  // --- Weekly Schedule Handlers ---
+  const handleUpdateStaffDay = (
+    staffId: string,
+    dayIndex: number,
+    patch: Partial<StaffWorkingDay>
+  ) => {
+    clearStatus();
+    setStaff((prev) =>
+      prev.map((m) => {
+        if (m.id !== staffId) return m;
+        const schedule = normalizeStaffWeeklySchedule(
+          m.weeklySchedule,
+          workingHours
+        );
+        return {
+          ...m,
+          weeklySchedule: schedule.map((day, idx) =>
+            idx === dayIndex ? { ...day, ...patch } : day
+          ),
+        };
+      })
+    );
+  };
+
+  const handleCopyMondayToOpenDays = (staffId: string) => {
+    clearStatus();
+    setStaff((prev) =>
+      prev.map((m) => {
+        if (m.id !== staffId) return m;
+        const schedule = normalizeStaffWeeklySchedule(
+          m.weeklySchedule,
+          workingHours
+        );
+        const monday = schedule[0];
+        if (!monday) return m;
+        return {
+          ...m,
+          weeklySchedule: schedule.map((day, idx) =>
+            idx === 0 || day.isDayOff
+              ? day
+              : {
+                  ...day,
+                  startTime: monday.startTime,
+                  endTime: monday.endTime,
+                  hasBreak: monday.hasBreak,
+                  breakStart: monday.breakStart,
+                  breakEnd: monday.breakEnd,
+                }
+          ),
+        };
+      })
+    );
+  };
+
+  const handleSalonWorkingHourChange = (
+    index: number,
+    patch: { hours?: string; isClosed?: boolean }
+  ) => {
+    clearStatus();
+    setWorkingHours((prev) =>
+      prev.map((wh, idx) => (idx === index ? { ...wh, ...patch } : wh))
+    );
+  };
+
+  const handleToggleAllOutsideSalonHours = (allowed: boolean) => {
+    clearStatus();
+    setStaff((prev) =>
+      prev.map((m) => ({
+        ...m,
+        allowOutsideSalonHours: allowed,
+      }))
+    );
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaveError(null);
+    setSaveSuccess(false);
+
+    const check = validateSalonSchedulingDraft({
+      services,
+      staff,
+      workingHours,
+    });
+    setValidation(check);
+
+    if (!check.isValid) {
+      if (check.servicesError) {
+        setActiveTab('services');
+      } else if (Object.keys(check.staffErrors).length > 0) {
+        const firstStaffErr = Object.values(check.staffErrors)[0];
+        if (firstStaffErr?.schedule && !firstStaffErr.fullName && !firstStaffErr.role) {
+          setSelectedScheduleStaffId(firstStaffErr.staffId);
+          setActiveTab('schedules');
+        } else {
+          setActiveTab('staff');
+        }
+      } else if (check.workingHoursError) {
+        setActiveTab('schedules');
+      }
+      setSaveError(
+        'Zəhmət olmasa işarələnmiş xidmət, usta və ya iş qrafiki sahələrini düzəldin.'
+      );
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await updateSalonSchedulingInFirestore(salon.id, {
+        services,
+        staff,
+        workingHours,
+        cancellationNoticeHours,
+      });
+      await onSaved();
+      setSaveSuccess(true);
+    } catch {
+      setSaveError(
+        'Məlumatları Cloud Firestore bazasına yazmaq mümkün olmadı. Səlahiyyətinizi yoxlayıb yenidən cəhd edin.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const activeServicesCount = services.filter((s) => s.isActive !== false).length;
+  const activeStaffCount = staff.filter((m) => m.isActive !== false).length;
+  const scheduleStaff =
+    staff.find((m) => m.id === selectedScheduleStaffId) ?? staff[0] ?? null;
+
+  return (
+    <form
+      onSubmit={(e) => void handleSubmit(e)}
+      noValidate
+      className="border-t border-[#392B26]/12 bg-[#FAF6F0] p-6 space-y-6"
+    >
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#392B26]/10">
+        <div>
+          
+          <Reveal as="h3" className="text-lg sm:text-xl font-bold text-[#392B26] sb-heading-small">
+            {salon.name} — Xidmətlər, ustalar və iş cədvəli
+          </Reveal>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#392B26] bg-[#FDFBF7] border border-[#392B26]/15 rounded-md transition-colors self-start sm:self-auto cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Paneli bağla</span>
+        </button>
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Salon planlaşdırma bölmələri"
+        className="flex flex-wrap gap-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'services'}
+          onClick={() => setActiveTab('services')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-md border transition-colors cursor-pointer ${
+            activeTab === 'services'
+              ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+              : 'bg-[#FDFBF7] text-[#392B26] border-[#392B26]/15 '
+          }`}
+        >
+          <Scissors className="w-4 h-4" aria-hidden="true" />
+          <span>
+            Xidmətlər ({activeServicesCount}/{services.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'staff'}
+          onClick={() => setActiveTab('staff')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-md border transition-colors cursor-pointer ${
+            activeTab === 'staff'
+              ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+              : 'bg-[#FDFBF7] text-[#392B26] border-[#392B26]/15 '
+          }`}
+        >
+          <Users className="w-4 h-4" aria-hidden="true" />
+          <span>
+            Ustalar ({activeStaffCount}/{staff.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'schedules'}
+          onClick={() => setActiveTab('schedules')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-md border transition-colors cursor-pointer ${
+            activeTab === 'schedules'
+              ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+              : 'bg-[#FDFBF7] text-[#392B26] border-[#392B26]/15 '
+          }`}
+        >
+          <CalendarClock className="w-4 h-4" aria-hidden="true" />
+          <span>İş cədvəli</span>
+        </button>
+      </div>
+
+      {/* Feedback Alerts */}
+      {saveError && (
+        <div
+          role="alert"
+          className="bg-[#D44D3F]/10 border border-[#D44D3F]/30 rounded-md p-3.5 flex items-start gap-2.5 text-xs sm:text-sm font-medium text-[#B3392D]"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{saveError}</span>
+        </div>
+      )}
+
+      {saveSuccess && (
+        <div
+          role="status"
+          className="bg-[#F4EDE3] border border-[#AD8B60]/50 rounded-md p-3.5 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-[#392B26]"
+        >
+          <CheckCircle2
+            className="w-4 h-4 text-[#8C6D46] shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            Xidmətlər, ustalar və iş cədvəli Cloud Firestore bazasında yadda
+            saxlanıldı.
+          </span>
+        </div>
+      )}
+
+      {/* TAB 1: Services Management */}
+      {activeTab === 'services' && (
+        <section role="tabpanel" key={activeTab} data-motion-key={activeTab} aria-label="Salon xidmətlərinin idarə edilməsi" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-bold text-[#392B26]">
+                Xidmətlər və AZN qiymətləri
+              </h4>
+              
+            </div>
+            <button
+              type="button"
+              disabled={services.length >= 20}
+              onClick={handleAddService}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#392B26] bg-[#FDFBF7] border border-[#392B26]/20 rounded-md transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Yeni xidmət əlavə et</span>
+            </button>
+          </div>
+
+          {validation?.servicesError && (
+            <p role="alert" className="text-xs font-medium text-[#D44D3F]">
+              {validation.servicesError}
+            </p>
+          )}
+
+          <div className="space-y-3">
+            {services.map((srv, idx) => {
+              const isActive = srv.isActive !== false;
+              return (
+                <div
+                  key={srv.id}
+                  className={`border rounded-md p-4 space-y-3 transition-colors ${
+                    isActive
+                      ? 'bg-[#FDFBF7] border-[#392B26]/15'
+                      : 'bg-[#F4EDE3]/60 border-[#392B26]/12 opacity-85'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#392B26]/10">
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-sm border ${
+                        isActive
+                          ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+                          : 'bg-[#FAF6F0] text-[#65554F] border-[#392B26]/20'
+                      }`}
+                    >
+                      {isActive ? 'Aktiv xidmət' : 'Deaktiv (gizli)'}
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateService(idx, { isActive: !isActive })
+                        }
+                        className="px-3 py-1.5 text-xs font-semibold text-[#392B26] bg-[#FAF6F0] border border-[#392B26]/20 rounded-md transition-colors cursor-pointer"
+                      >
+                        {isActive ? 'Deaktiv et' : 'Aktivləşdir'}
+                      </button>
+
+                      {services.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`${srv.name || 'Xidməti'} sil`}
+                          onClick={() => handleRemoveService(idx)}
+                          className="p-1.5 text-[#D44D3F] cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-5">
+                      <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                        Xidmət adı *
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={srv.name}
+                        onChange={(e) =>
+                          handleUpdateService(idx, { name: e.target.value })
+                        }
+                        placeholder="Məs: Klassik saç kəsimi"
+                        className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                        Kateqoriya *
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={srv.category}
+                        onChange={(e) =>
+                          handleUpdateService(idx, { category: e.target.value })
+                        }
+                        placeholder="Məs: Saç baxımı"
+                        className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                        Müddət (dəq) *
+                      </label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={360}
+                        value={srv.durationMinutes}
+                        onChange={(e) =>
+                          handleUpdateService(idx, {
+                            durationMinutes: Number(e.target.value),
+                          })
+                        }
+                        className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26] tabular-nums"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                        Qiymət (AZN) *
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10000}
+                        value={srv.priceAzn}
+                        onChange={(e) =>
+                          handleUpdateService(idx, {
+                            priceAzn: Number(e.target.value),
+                          })
+                        }
+                        className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26] tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                      Qısa təsvir
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={srv.description}
+                      onChange={(e) =>
+                        handleUpdateService(idx, {
+                          description: e.target.value,
+                        })
+                      }
+                      placeholder="Xidmətə daxil olan prosedurlar haqqında qısa məlumat..."
+                      className="w-full h-9 px-3 text-xs bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26]"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 2: Staff Members Management */}
+      {activeTab === 'staff' && (
+        <section role="tabpanel" key={activeTab} data-motion-key={activeTab} aria-label="Ustaların idarə edilməsi" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-bold text-[#392B26]">
+                Salon ustaları və mütəxəssislər
+              </h4>
+              
+            </div>
+            <button
+              type="button"
+              disabled={staff.length >= 20}
+              onClick={handleAddStaff}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#392B26] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Yeni usta əlavə et</span>
+            </button>
+          </div>
+
+          {validation?.staffErrors.__limit?.schedule && (
+            <p role="alert" className="text-xs font-medium text-[#D44D3F]">
+              {validation.staffErrors.__limit.schedule}
+            </p>
+          )}
+
+          {staff.length === 0 ? (
+            <div className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-md p-8 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#392B26]">
+                Hələ usta əlavə edilməyib
+              </p>
+              <p className="sb-copy text-xs text-[#65554F]">İlk ustanı əlavə edib iş qrafikini təyin edin.</p>
+              <button
+                type="button"
+                onClick={handleAddStaff}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#302921] rounded-md transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Usta əlavə et</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {staff.map((member) => {
+                const isActive = member.isActive !== false;
+                const err = validation?.staffErrors[member.id];
+                return (
+                  <div
+                    key={member.id}
+                    className={`border rounded-md p-4 space-y-3 transition-colors ${
+                      isActive
+                        ? 'bg-[#FDFBF7] border-[#392B26]/15'
+                        : 'bg-[#F4EDE3]/60 border-[#392B26]/12 opacity-85'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#392B26]/10">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-sm border ${
+                          isActive
+                            ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+                            : 'bg-[#FAF6F0] text-[#65554F] border-[#392B26]/20'
+                        }`}
+                      >
+                        {isActive ? (
+                          <UserCheck className="w-3 h-3" aria-hidden="true" />
+                        ) : (
+                          <UserX className="w-3 h-3" aria-hidden="true" />
+                        )}
+                        <span>{isActive ? 'Aktiv usta' : 'Deaktiv edilib'}</span>
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedScheduleStaffId(member.id);
+                            setActiveTab('schedules');
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#392B26] bg-[#F4EDE3] rounded-md transition-colors cursor-pointer"
+                        >
+                          <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>İş cədvəli</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateStaff(member.id, {
+                              isActive: !isActive,
+                            })
+                          }
+                          className="px-3 py-1.5 text-xs font-semibold text-[#392B26] bg-[#FAF6F0] border border-[#392B26]/20 rounded-md transition-colors cursor-pointer"
+                        >
+                          {isActive ? 'Deaktiv et' : 'Aktivləşdir'}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`${member.fullName || 'Ustanı'} sil`}
+                          onClick={() => handleRemoveStaff(member.id)}
+                          className="p-1.5 text-[#D44D3F] cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                      <div className="sm:col-span-5">
+                        <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                          Ad və soyad *
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={member.fullName}
+                          onChange={(e) =>
+                            handleUpdateStaff(member.id, {
+                              fullName: e.target.value,
+                            })
+                          }
+                          placeholder="Məs: Elvin Məmmədov"
+                          className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26]"
+                        />
+                        {err?.fullName && (
+                          <p className="text-[11px] text-[#D44D3F] mt-1">
+                            {err.fullName}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                          İxtisas / Vəzifə *
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={member.role}
+                          onChange={(e) =>
+                            handleUpdateStaff(member.id, {
+                              role: e.target.value,
+                            })
+                          }
+                          placeholder="Məs: Baş bərbər və saqqal ustası"
+                          className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26]"
+                        />
+                        {err?.role && (
+                          <p className="text-[11px] text-[#D44D3F] mt-1">
+                            {err.role}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-semibold text-[#65554F] mb-1">
+                          Təcrübə (il)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          value={member.experienceYears}
+                          onChange={(e) =>
+                            handleUpdateStaff(member.id, {
+                              experienceYears: Number(e.target.value),
+                            })
+                          }
+                          className="w-full h-9 px-3 text-xs sm:text-sm bg-[#FAF6F0] border border-[#392B26]/15 rounded-md text-[#392B26] tabular-nums"
+                        />
+                        {err?.experienceYears && (
+                          <p className="text-[11px] text-[#D44D3F] mt-1">
+                            {err.experienceYears}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {err?.schedule && (
+                      <p className="text-xs text-[#D44D3F]">{err.schedule}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 3: Weekly Working Hours, Breaks & Days Off */}
+      {activeTab === 'schedules' && (
+        <section role="tabpanel" key={activeTab} data-motion-key={activeTab} aria-label="Həftəlik iş cədvəlləri" className="space-y-6">
+          {/* Staff Weekly Working Hours, Breaks & Days Off */}
+          <div className="bg-[#FDFBF7] border border-[#392B26]/15 rounded-md p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#392B26]/10">
+              <div>
+                <h4 className="text-sm font-bold text-[#392B26]">
+                  Usta üzrə həftəlik iş saatları, fasilələr və istirahət günləri
+                </h4>
+                <p className="sb-copy text-xs text-[#65554F]">İş vaxtını, fasiləni və istirahət günlərini seçin.</p>
+              </div>
+              {staff.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleAddStaff();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#392B26] rounded-md cursor-pointer self-start"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Usta əlavə et</span>
+                </button>
+              )}
+            </div>
+
+            {staff.length === 0 ? (
+              <p className="sb-copy text-xs text-[#65554F]">Fərdi cədvəl üçün əvvəlcə usta əlavə edin.</p>
+            ) : (
+              <div className="space-y-4">
+                {/* Staff selector */}
+                <div className="flex flex-wrap gap-2">
+                  {staff.map((m) => {
+                    const isSelected = scheduleStaff?.id === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setSelectedScheduleStaffId(m.id)}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26]'
+                            : 'bg-[#FAF6F0] text-[#392B26] border-[#392B26]/15 '
+                        }`}
+                      >
+                        {m.fullName.trim() || 'Adsız usta'}
+                        {m.isActive === false ? ' (Deaktiv)' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {staff.length > 0 && (
+                  <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-3.5 space-y-2">
+                    <label className="flex items-start gap-2.5 text-xs text-[#392B26] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={
+                          staff.length > 0 &&
+                          staff.every((m) => m.allowOutsideSalonHours === true)
+                        }
+                        onChange={(e) =>
+                          handleToggleAllOutsideSalonHours(e.target.checked)
+                        }
+                        className="mt-0.5 w-3.5 h-3.5 accent-[#392B26]"
+                      />
+                      <span>
+                        <span className="font-semibold block">
+                          Bütün ustalar üçün salonun rəsmi iş saatlarından kənar randevulara icazə ver
+                        </span>
+                        <span className="text-[11px] text-[#65554F]">
+                          İcazə verildikdə müştəri saatları hər ustanın öz fərdi qrafikinə əsasən hesablanır (məsələn, salon 10:00–20:00 olsa da usta 09:00-dan qəbul edə bilər). İcazə bağlı olduqda isə mövcud vaxtlar salonun rəsmi iş saatları ilə məhdudlaşdırılır.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                {scheduleStaff && (() => {
+                  const outsideDays = findStaffShiftsOutsideSalonHours(
+                    scheduleStaff,
+                    workingHours
+                  );
+                  const outsideAllowed =
+                    scheduleStaff.allowOutsideSalonHours === true;
+
+                  return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#8C6D46]">
+                        {scheduleStaff.fullName.trim() || 'Seçilmiş usta'} —
+                        həftəlik qrafik
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyMondayToOpenDays(scheduleStaff.id)
+                        }
+                        className="text-xs font-semibold text-[#392B26] underline cursor-pointer"
+                      >
+                        Bazar ertəsi saatlarını digər iş günlərinə tətbiq et
+                      </button>
+                    </div>
+
+                    <div className="bg-[#FAF6F0] border border-[#392B26]/12 rounded-md p-3 space-y-2">
+                      <label className="flex items-start gap-2 text-xs text-[#392B26] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={outsideAllowed}
+                          onChange={(e) =>
+                            handleUpdateStaff(scheduleStaff.id, {
+                              allowOutsideSalonHours: e.target.checked,
+                            })
+                          }
+                          className="mt-0.5 w-3.5 h-3.5 accent-[#D44D3F]"
+                        />
+                        <span>
+                          <span className="font-semibold">
+                            Bu ustanın salonun rəsmi iş saatlarından kənar randevu qəbul etməsinə icazə ver
+                          </span>
+                          <span className="block text-[11px] text-[#65554F]">
+                            Aktiv olduqda bu usta salonun ümumi açılış/bağlanış saatlarından daha tez və ya daha gec randevu qəbul edə bilər.
+                          </span>
+                        </span>
+                      </label>
+
+                      {outsideDays.length > 0 && (
+                        <div
+                          className={`text-[11px] rounded px-2.5 py-2 border ${
+                            outsideAllowed
+                              ? 'bg-[#FDFBF7] border-[#AD8B60]/30 text-[#65554F]'
+                              : 'bg-[#FFF5EE] border-[#D44D3F]/25 text-[#392B26]'
+                          }`}
+                        >
+                          {outsideAllowed ? (
+                            <span>
+                              Rəsmi saatlardan kənar randevular aktivdir:{' '}
+                              {outsideDays
+                                .map(
+                                  (d) =>
+                                    `${d.dayLabel} (${d.staffHours}, salon: ${d.salonHours})`
+                                )
+                                .join('; ')}
+                              .
+                            </span>
+                          ) : (
+                            <span>
+                              Qeyd: Bu ustanın bəzi iş saatları salonun rəsmi saatlarından kənardadır (
+                              {outsideDays
+                                .map(
+                                  (d) =>
+                                    `${d.dayLabel}: usta ${d.staffHours}, salon ${d.salonHours}`
+                                )
+                                .join('; ')}
+                              ). Yuxarıdakı icazə aktiv edilmədikcə müştərilərə yalnız salonun rəsmi iş saatları daxilindəki vaxtlar göstəriləcək.
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {validation?.staffErrors[scheduleStaff.id]?.schedule && (
+                      <p
+                        role="alert"
+                        className="text-xs font-medium text-[#D44D3F]"
+                      >
+                        {validation.staffErrors[scheduleStaff.id].schedule}
+                      </p>
+                    )}
+
+                    <div className="divide-y divide-[#392B26]/10 border border-[#392B26]/12 rounded-md bg-[#FAF6F0]">
+                      {normalizeStaffWeeklySchedule(
+                        scheduleStaff.weeklySchedule,
+                        workingHours
+                      ).map((day, dayIdx) => (
+                        <div
+                          key={day.dayKey}
+                          className="p-3 space-y-2.5 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <span className="font-bold text-[#392B26] min-w-[125px]">
+                              {day.dayLabel}
+                            </span>
+
+                            <div className="flex flex-wrap items-center gap-4">
+                              <label className="inline-flex items-center gap-1.5 text-[#65554F] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={day.isDayOff}
+                                  onChange={(e) =>
+                                    handleUpdateStaffDay(
+                                      scheduleStaff.id,
+                                      dayIdx,
+                                      { isDayOff: e.target.checked }
+                                    )
+                                  }
+                                  className="w-3.5 h-3.5 accent-[#D44D3F]"
+                                />
+                                <span>İstirahət günü</span>
+                              </label>
+
+                              {!day.isDayOff && (
+                                <label className="inline-flex items-center gap-1.5 text-[#65554F] cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={day.hasBreak}
+                                    onChange={(e) =>
+                                      handleUpdateStaffDay(
+                                        scheduleStaff.id,
+                                        dayIdx,
+                                        { hasBreak: e.target.checked }
+                                      )
+                                    }
+                                    className="w-3.5 h-3.5 accent-[#392B26]"
+                                  />
+                                  <span>Fasilə</span>
+                                </label>
+                              )}
+                            </div>
+                          </div>
+
+                          {!day.isDayOff && (
+                            <div className="flex flex-wrap items-center gap-3 pt-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[#65554F]">İş:</span>
+                                <input
+                                  type="time"
+                                  aria-label={`${day.dayLabel} başlanğıc saatı`}
+                                  value={day.startTime}
+                                  onChange={(e) =>
+                                    handleUpdateStaffDay(
+                                      scheduleStaff.id,
+                                      dayIdx,
+                                      { startTime: e.target.value }
+                                    )
+                                  }
+                                  className="h-8 px-2 bg-[#FDFBF7] border border-[#392B26]/15 rounded text-xs tabular-nums"
+                                />
+                                <span className="text-[#65554F]">–</span>
+                                <input
+                                  type="time"
+                                  aria-label={`${day.dayLabel} bitiş saatı`}
+                                  value={day.endTime}
+                                  onChange={(e) =>
+                                    handleUpdateStaffDay(
+                                      scheduleStaff.id,
+                                      dayIdx,
+                                      { endTime: e.target.value }
+                                    )
+                                  }
+                                  className="h-8 px-2 bg-[#FDFBF7] border border-[#392B26]/15 rounded text-xs tabular-nums"
+                                />
+                              </div>
+
+                              {day.hasBreak && (
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[#8C6D46] font-medium">
+                                    Fasilə:
+                                  </span>
+                                  <input
+                                    type="time"
+                                    aria-label={`${day.dayLabel} fasilə başlanğıcı`}
+                                    value={day.breakStart}
+                                    onChange={(e) =>
+                                      handleUpdateStaffDay(
+                                        scheduleStaff.id,
+                                        dayIdx,
+                                        { breakStart: e.target.value }
+                                      )
+                                    }
+                                    className="h-8 px-2 bg-[#FDFBF7] border border-[#392B26]/15 rounded text-xs tabular-nums"
+                                  />
+                                  <span className="text-[#65554F]">–</span>
+                                  <input
+                                    type="time"
+                                    aria-label={`${day.dayLabel} fasilə bitişi`}
+                                    value={day.breakEnd}
+                                    onChange={(e) =>
+                                      handleUpdateStaffDay(
+                                        scheduleStaff.id,
+                                        dayIdx,
+                                        { breakEnd: e.target.value }
+                                      )
+                                    }
+                                    className="h-8 px-2 bg-[#FDFBF7] border border-[#392B26]/15 rounded text-xs tabular-nums"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+
+          {scheduleStaff && <StaffTimeOffEditor
+            key={scheduleStaff.id}
+            salonId={salon.id}
+            member={scheduleStaff}
+            bookings={bookings}
+            bookingsLoading={bookingsLoading}
+            bookingsError={bookingsError}
+            disabled={isSaving}
+            onChange={timeOff => handleUpdateStaff(scheduleStaff.id, {timeOff})}
+          />}
+
+          <section className="p-4 border border-[#392B26]/15 bg-[#FDFBF7] rounded-md space-y-3 sb-panel" aria-label="Ləğv qaydası">
+            <h4 className="text-sm font-bold text-[#392B26]">Müştərinin ləğv və vaxt dəyişmə qaydası</h4>
+            <label className="block text-xs text-[#392B26]">Minimum xəbərdarlıq müddəti
+              <select value={cancellationNoticeHours} onChange={e=>{clearStatus();setCancellationNoticeHours(Number(e.target.value));}} disabled={isSaving} className="block w-full sm:w-auto mt-2 p-2 border border-[#392B26]/20 rounded-md bg-[#FAF6F0] text-sm">
+                {CANCELLATION_NOTICE_HOURS.map(hours=><option key={hours} value={hours}>{hours===0?'Məhdudiyyətsiz':`Ən azı ${hours} saat əvvəl`}</option>)}
+              </select>
+            </label>
+            <p className="sb-copy text-xs text-[#65554F]">Yeni qayda əvvəlki randevuların şərtlərini dəyişmir; sahib üçün məhdudiyyət yoxdur.</p>
+          </section>
+
+          {/* Salon-level general weekly working hours */}
+          <div className="bg-[#FDFBF7] border border-[#392B26]/15 rounded-md p-4 sm:p-5 space-y-3">
+            <div>
+              <h4 className="text-sm font-bold text-[#392B26]">
+                Salonun ümumi iş saatları
+              </h4>
+              
+            </div>
+
+            {validation?.workingHoursError && (
+              <p role="alert" className="text-xs font-medium text-[#D44D3F]">
+                {validation.workingHoursError}
+              </p>
+            )}
+
+            <div className="divide-y divide-[#392B26]/10 border border-[#392B26]/12 rounded-md bg-[#FAF6F0]">
+              {workingHours.map((wh, index) => (
+                <div
+                  key={wh.dayLabel}
+                  className="p-2.5 px-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <span className="font-semibold text-[#392B26]">
+                    {wh.dayLabel}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 text-[#65554F] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(wh.isClosed)}
+                        onChange={(e) =>
+                          handleSalonWorkingHourChange(index, {
+                            isClosed: e.target.checked,
+                          })
+                        }
+                        className="w-3.5 h-3.5 accent-[#392B26]"
+                      />
+                      <span>İstirahət</span>
+                    </label>
+                    {!wh.isClosed && (
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={wh.hours}
+                        onChange={(e) =>
+                          handleSalonWorkingHourChange(index, {
+                            hours: e.target.value,
+                          })
+                        }
+                        className="w-32 h-8 px-2 bg-[#FDFBF7] border border-[#392B26]/15 rounded tabular-nums"
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Save Footer */}
+      <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#392B26]/12">
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={onClose}
+          className="px-4 py-2.5 text-xs font-semibold text-[#392B26] bg-[#FDFBF7] border border-[#392B26]/20 rounded-md cursor-pointer disabled:opacity-50"
+        >
+          Bağla
+        </button>
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="px-6 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#302921] rounded-md transition-colors cursor-pointer disabled:opacity-60"
+        >
+          {isSaving ? 'Yadda saxlanılır...' : 'Xidmət və iş cədvəlini saxla'}
+        </button>
+      </div>
+    </form>
+  );
+}

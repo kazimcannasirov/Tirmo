@@ -1,0 +1,343 @@
+import { Reveal } from './Reveal';
+import { AlertCircle, Calendar, Clock, Globe, Info } from 'lucide-react';
+import type { AvailabilityBookingScope } from '../services/salonService';
+import type {
+  AvailabilityCalendarDay,
+  AvailableTimeSlot,
+  DynamicAvailabilityResult,
+} from '../utils/availability';
+import { STAFF_WEEK_DAYS } from '../utils/salonScheduling';
+
+interface AvailabilityCalendarPickerProps {
+  isDemoSalon: boolean;
+  isApprovedRealSalon: boolean;
+  selectedDateIso: string;
+  onSelectDate: (dateIso: string) => void;
+  selectedSlotStartTime: string | null;
+  onSelectSlot: (slot: AvailableTimeSlot | null) => void;
+  calendarDays: AvailabilityCalendarDay[];
+  dayAvailability: DynamicAvailabilityResult;
+  bookingsLoading: boolean;
+  bookingsError: string | null;
+  bookingScope: AvailabilityBookingScope;
+  slotLocksActive?: boolean;
+  selectedStaffName: string | null;
+}
+
+export function AvailabilityCalendarPicker({
+  isDemoSalon,
+  isApprovedRealSalon,
+  selectedDateIso,
+  onSelectDate,
+  selectedSlotStartTime,
+  onSelectSlot,
+  calendarDays,
+  dayAvailability,
+  bookingsLoading,
+  bookingsError,
+  bookingScope,
+  slotLocksActive = false,
+  selectedStaffName,
+}: AvailabilityCalendarPickerProps) {
+  const selectedCalDay =
+    calendarDays.find((d) => d.dateIso === selectedDateIso) ?? calendarDays[0];
+
+  // Pad first row so weekdays always align under B.e .. B headers
+  const firstDayKey = calendarDays[0]?.dayKey ?? 'mon';
+  const leadingEmptyCount = Math.max(
+    0,
+    STAFF_WEEK_DAYS.findIndex((w) => w.dayKey === firstDayKey)
+  );
+
+  return (
+    <section
+      aria-labelledby="availability-heading"
+      className="space-y-5 pt-4 border-t border-[#392B26]/12"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          
+          <Reveal as="h2"
+            id="availability-heading"
+            className="text-2xl font-bold text-[#392B26] sb-heading"
+          >
+            Tarix və boş saatlar
+          </Reveal>
+        </div>
+
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#65554F] tabular-nums">
+          <Globe className="w-3.5 h-3.5 text-[#AD8B60]" aria-hidden="true" />
+          <span>Bakı vaxtı (Asia/Baku · UTC+4)</span>
+        </p>
+      </div>
+
+      {!isDemoSalon && !isApprovedRealSalon ? (
+        <div className="bg-[#FDFBF7] border border-[#AD8B60]/40 rounded-md p-6 space-y-1.5">
+          <p className="text-sm font-bold text-[#392B26]">
+            Canlı boş saatlar hələ aktiv deyil
+          </p>
+          <p className="sb-copy text-xs sm:text-sm text-[#65554F] leading-relaxed">Salon təsdiqləndikdən sonra boş saatlar görünəcək.</p>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {/* Responsive Calendar Grid (Asia/Baku) */}
+          <div className="bg-[#FDFBF7] border border-[#392B26]/15 rounded-md p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#392B26]/10">
+              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#392B26]">
+                <Calendar
+                  className="w-4 h-4 text-[#AD8B60]"
+                  aria-hidden="true"
+                />
+                <span>
+                  {selectedCalDay
+                    ? selectedCalDay.longLabel
+                    : 'Tarix seçimi'}
+                </span>
+              </div>
+              {selectedCalDay && (
+                <span className="text-xs font-semibold text-[#8C6D46] tabular-nums">
+                  {selectedCalDay.isToday
+                    ? 'Bu gün'
+                    : selectedCalDay.isTomorrow
+                    ? 'Sabah'
+                    : `${selectedCalDay.weekdayFull}`}
+                </span>
+              )}
+            </div>
+
+            {/* Weekday Header Row */}
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-[#65554F]"
+            >
+              {STAFF_WEEK_DAYS.map((wd) => (
+                <div key={wd.dayKey} className="py-1">
+                  {wd.shortLabel}
+                </div>
+              ))}
+            </div>
+
+            {/* 21-day Interactive Calendar Cells */}
+            <div
+              role="grid"
+              aria-label="Mövcud tarixlər təqvimi"
+              className="grid grid-cols-7 gap-1.5"
+            >
+              {Array.from({ length: leadingEmptyCount }).map((_, idx) => (
+                <div
+                  key={`empty-${idx}`}
+                  aria-hidden="true"
+                  className="h-14 sm:h-16 rounded-md bg-[#FAF6F0]/40"
+                />
+              ))}
+
+              {calendarDays.map((day) => {
+                const isSelected = day.dateIso === selectedDateIso;
+                const hasSlots = day.availableCount > 0;
+                const ariaDesc = !day.isWorkingDay
+                  ? 'İstirahət günü'
+                  : hasSlots
+                  ? `${day.availableCount} boş saat`
+                  : 'Boş saat yoxdur';
+
+                return (
+                  <button
+                    key={day.dateIso}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${day.longLabel} — ${ariaDesc}`}
+                    onClick={() => {
+                      onSelectDate(day.dateIso);
+                      onSelectSlot(null);
+                    }}
+                    className={`h-14 sm:h-16 rounded-md border flex flex-col items-center justify-center gap-0.5 px-1 transition-colors cursor-pointer tabular-nums ${
+                      isSelected
+                        ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26] ring-1 ring-[#AD8B60]'
+                        : !day.isWorkingDay
+                        ? 'bg-[#F4EDE3]/60 text-[#65554F]/60 border-[#392B26]/10 '
+                        : hasSlots
+                        ? 'bg-[#FAF6F0] text-[#392B26] border-[#392B26]/15 '
+                        : 'bg-[#FAF6F0]/80 text-[#65554F] border-[#392B26]/10 '
+                    }`}
+                  >
+                    <span className="text-[10px] font-medium opacity-75 leading-none">
+                      {day.isToday ? 'Bu gün' : day.monthShort}
+                    </span>
+                    <span className="text-sm sm:text-base font-bold leading-tight">
+                      {day.dayNumber}
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold leading-none ${
+                        isSelected
+                          ? 'text-[#E7D4B5]'
+                          : !day.isWorkingDay
+                          ? 'text-[#B3392D]/75'
+                          : hasSlots
+                          ? 'text-[#2D6A4F]'
+                          : 'text-[#65554F]/75'
+                      }`}
+                    >
+                      {!day.isWorkingDay
+                        ? 'İst.'
+                        : hasSlots
+                        ? `${day.availableCount} boş`
+                        : 'Dolu'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Legend */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-2 border-t border-[#392B26]/10 text-[11px] text-[#65554F]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#2D6A4F]/80 inline-block" />
+                Boş vaxt var
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#392B26] inline-block" />
+                Seçilmiş gün
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#D44D3F]/60 inline-block" />
+                İstirahət / Bağlı
+              </span>
+            </div>
+          </div>
+
+          {/* Real Firestore Booking Fetch Loading / Error */}
+          {bookingsLoading && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-md p-4 text-xs sm:text-sm text-[#392B26] font-medium"
+            >
+              Mövcud randevu qeydləri Cloud Firestore bazasından yoxlanılır...
+            </div>
+          )}
+
+          {bookingsError && (
+            <div
+              role="alert"
+              className="bg-[#D44D3F]/8 border border-[#D44D3F]/30 rounded-md p-4 flex items-start gap-2.5 text-xs sm:text-sm text-[#B3392D]"
+            >
+              <AlertCircle
+                className="w-4 h-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>{bookingsError}</span>
+            </div>
+          )}
+
+          {/* Available Time Slots Grid */}
+          <div className="bg-[#FDFBF7] border border-[#392B26]/15 rounded-md p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#392B26]/10">
+              <div className="space-y-0.5">
+                <Reveal as="h3" className="text-sm sm:text-base font-bold text-[#392B26] inline-flex items-center gap-2 sb-heading-small">
+                  <Clock
+                    className="w-4 h-4 text-[#AD8B60]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Mövcud başlanğıc saatları (
+                    {selectedCalDay?.shortLabel ?? selectedDateIso})
+                  </span>
+                </Reveal>
+                {dayAvailability.shiftWindowLabel && (
+                  <p className="text-xs text-[#65554F] tabular-nums">
+                    {selectedStaffName ? `${selectedStaffName}: ` : ''}
+                    İş növbəsi {dayAvailability.shiftWindowLabel}
+                    {dayAvailability.breakWindowLabel
+                      ? ` · Fasilə ${dayAvailability.breakWindowLabel}`
+                      : ''}
+                  </p>
+                )}
+              </div>
+
+              <span className="text-xs font-semibold text-[#8C6D46] tabular-nums">
+                {dayAvailability.slots.length} uyğun saat
+              </span>
+            </div>
+
+
+            {dayAvailability.slots.length === 0 ? (
+              <div className="bg-[#FAF6F0] border border-[#392B26]/10 rounded-md p-6 text-center space-y-1.5">
+                <p className="text-sm font-semibold text-[#392B26]">
+                  Uyğun boş saat tapılmadı
+                </p>
+                <p className="text-xs text-[#65554F] leading-relaxed">
+                  {dayAvailability.emptyReasonAz ??
+                    'Zəhmət olmasa başqa tarix, usta və ya xidmət seçin.'}
+                </p>
+              </div>
+            ) : (
+              <div
+                role="listbox"
+                aria-label="Mövcud randevu saatları"
+                className="sb-time-options grid grid-cols-2 gap-x-6 gap-y-2"
+              >
+                {dayAvailability.slots.map((slot) => {
+                  const isSelected = selectedSlotStartTime === slot.startTime;
+                  return (
+                    <button
+                      key={slot.startTime}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-label={`${slot.startTime} – ${slot.endTime}`}
+                      title={`${slot.startTime} – ${slot.endTime}`}
+                      onClick={() => onSelectSlot(isSelected ? null : slot)}
+                      className={`sb-time-option p-3 border-b text-center transition-colors cursor-pointer tabular-nums space-y-0.5 ${
+                        isSelected
+                          ? 'bg-[#392B26] text-[#FAF6F0] border-[#392B26] ring-1 ring-[#AD8B60]'
+                          : 'bg-[#FAF6F0] text-[#392B26] border-[#392B26]/15 '
+                      }`}
+                    >
+                      <span className="block text-sm font-bold">
+                        {slot.startTime}
+                      </span>
+                      <span
+                        className={`block text-[11px] ${
+                          isSelected ? 'text-[#F4EDE3]/85' : 'text-[#65554F]'
+                        }`}
+                      >
+                        {slot.startTime} – {slot.endTime}
+                      </span>
+                      {selectedStaffName === null &&
+                        slot.availableStaffIds.length > 0 && (
+                          <span
+                            className={`block text-[10px] font-medium ${
+                              isSelected ? 'text-[#E7D4B5]' : 'text-[#8C6D46]'
+                            }`}
+                          >
+                            {slot.availableStaffIds.length} usta boşdur
+                          </span>
+                        )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Honest Scope Note */}
+            <div className="pt-2 border-t border-[#392B26]/10 flex items-start gap-2 text-[11px] text-[#65554F] leading-relaxed">
+              <Info
+                className="w-3.5 h-3.5 text-[#AD8B60] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <p>
+                {bookingScope === 'demo_none'
+                  ? 'Nümunə salon profili: yalnız statik qrafik əsasında hesablanır; saxta randevu məlumatı göstərilmir və bazaya yazılmır.'
+                  : bookingScope === 'public_unauthenticated'
+                  ? 'Real iş qrafiki, fasilələr və istirahət günləri əsas götürülür. Digər müştərilərin bron etdiyi saat kilidlərini görmək və randevunu təsdiqləmək üçün Google hesabınızla daxil olun.'
+                  : slotLocksActive || bookingScope === 'all_salon'
+                  ? 'Salonun və ustaların real iş qrafiki, fasilələri və seçilmiş tarix üzrə aktiv randevu kilidləri (Asia/Baku) nəzərə alınır.'
+                  : 'Real iş qrafiki, fasilələr və mövcud aktiv randevularınız nəzərə alınır; təsdiq zamanı atomik konflikt kilidi serverdə yoxlanılır.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

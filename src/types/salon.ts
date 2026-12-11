@@ -64,6 +64,8 @@ export interface StaffTimeOff {
 }
 
 export interface StaffMember {
+  bio?: string;
+  qualifiedServiceIds?: string[];
   timeOff?: StaffTimeOff[];
   id: string;
   salonId: string;
@@ -168,6 +170,8 @@ export interface BookingRecord {
   notificationEvents?: BookingNotificationEvent[];
   cancellationNoticeHours?: number;
   rescheduleVersion?: number;
+  customerRating?: number;
+  salonReviewed?: boolean;
   id: string;
   salonId: string;
   salonName: string;
@@ -223,6 +227,7 @@ export interface CustomerProfile {
   email: string;
   photoURL: string;
   phone: string;
+  age?: number;
   role: UserRole;
   createdAt: Date | null;
   updatedAt: Date | null;
@@ -236,7 +241,8 @@ export type AppView =
       initialQuery?: string;
       initialLocation?: string;
     }
-  | { name: 'profile'; salonSlug: string; initialDateIso?: string; repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'> }
+  | { name: 'staffProfile'; salonSlug: string; staffId: string }
+  | { name: 'profile'; salonSlug: string; initialDateIso?: string; initialStaffId?: string; repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'> }
   | { name: 'favorites' }
   | { name: 'registerSalon' }
   | { name: 'mySalons' }

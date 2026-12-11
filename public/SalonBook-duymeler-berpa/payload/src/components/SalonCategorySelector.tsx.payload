@@ -1,0 +1,20 @@
+import type { SalonCategory } from '../types/salon';
+import { SALON_CATEGORY_OPTIONS } from '../utils/salonCategories';
+interface Props {
+  categories: SalonCategory[]; unisex: boolean; error?: string;
+  onChange: (value: { categories: SalonCategory[]; unisex: boolean }) => void;
+}
+export function SalonCategorySelector({categories, unisex, error, onChange}: Props) {
+  return <fieldset className="min-w-0 space-y-3">
+    <legend className="text-xs font-semibold text-[#392B26]">Salon kateqoriyaları *</legend>
+    <p className="sb-copy text-xs text-[#65554F]">İlk seçilən kateqoriya əsasdır.</p>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {SALON_CATEGORY_OPTIONS.map(option => <label key={option.value} className="flex items-center gap-3 min-h-11 p-3 border border-[#392B26]/15 rounded-md text-sm cursor-pointer">
+        <input type="checkbox" checked={categories.includes(option.value)} onChange={event => onChange({unisex, categories: event.target.checked ? [...categories, option.value] : categories.filter(value => value !== option.value)})} className="accent-[#392B26] shrink-0" />
+        <span>{option.label}{categories[0] === option.value && <span className="block text-[10px] text-[#8C6D46]">Əsas kateqoriya</span>}</span>
+      </label>)}
+    </div>
+    <label className="inline-flex items-center gap-3 min-h-11 text-sm cursor-pointer"><input type="checkbox" checked={unisex} onChange={event => onChange({categories, unisex:event.target.checked})} className="accent-[#392B26]" />Unisex / Ailəvi</label>
+    {error && <p role="alert" className="text-xs text-[#D44D3F]">{error}</p>}
+  </fieldset>;
+}

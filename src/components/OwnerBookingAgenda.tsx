@@ -1,3 +1,4 @@
+import {CustomerRatingControl} from './RatingControls';
 import {Button} from './ui/Button.jsx';
 import {displayLegacyProfileName} from '../config/brand';
 import {systemText} from "../i18n/core";
@@ -262,6 +263,7 @@ export function OwnerBookingAgenda({ ownerSalons, ownerBookings, ownerBookingsLo
 
                         <div className="sb-booking-actions"><RescheduleBookingControl booking={booking} disabled={isUpdating} isOwner />
                         <div className="flex flex-wrap items-center gap-2">
+                          <CustomerRatingControl booking={booking}/>
                           {booking.status === 'pending' && (
                             <Button variant="success" loading={isUpdating}
                               type="button"

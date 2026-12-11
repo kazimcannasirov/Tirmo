@@ -44,7 +44,7 @@ async function login(name, verified=true) {
  return {uid:u.uid,token:data.idToken};
 }
 async function call(name, data, user=users.customer) {
- const r = await fetch(`http://127.0.0.1:${apiPort}/api/booking/${name === 'createBooking' ? 'create' : name === 'rescheduleBooking' ? 'reschedule' : name === 'rescheduleOptions' ? 'reschedule-options' : name === 'createManualBooking' ? 'manual-create' : name === 'manualBookingOptions' ? 'manual-options' : ['salon-approval','salon-access','salon-trial','payment-create','payment-check'].includes(name) ? name : 'status'}`,{method:'POST',headers:{'content-type':'application/json',...(user ? {authorization:`Bearer ${user.token}`} : {})},body:JSON.stringify({data})});
+ const r = await fetch(`http://127.0.0.1:${apiPort}/api/booking/${name === 'createBooking' ? 'create' : name === 'rescheduleBooking' ? 'reschedule' : name === 'rescheduleOptions' ? 'reschedule-options' : name === 'createManualBooking' ? 'manual-create' : name === 'manualBookingOptions' ? 'manual-options' : ['salon-approval','salon-access','salon-trial','payment-create','payment-check','salon-review','customer-rating'].includes(name) ? name : 'status'}`,{method:'POST',headers:{'content-type':'application/json',...(user ? {authorization:`Bearer ${user.token}`} : {})},body:JSON.stringify({data})});
  const body = await r.json();
  return {status:r.status, ...body};
 }
@@ -746,4 +746,33 @@ test('waitlist tracks a cancellation only for its signed-in watcher and verifies
  await success(input({salonId,appointmentTime:'09:00'}),users.other);
  assert.equal((await waiting('list')).result[0].time,null);
  assert.deepEqual((await waiting('leave')).result,[]);
+});
+
+test('reputation applies one reduction per completed review and customer cancellation',async()=>{
+ const id='reputation-salon';
+ await seedSalon(id,salon(id,users.owner.uid));
+ const booking=await success(input({salonId:id}));
+ assert.equal((await call('salon-review',{bookingId:booking.id,rating:1,comment:'Test review'})).status,403);
+ assert.equal((await call('updateBookingStatus',{bookingId:booking.id,status:'completed'},users.owner)).status,200);
+ const review={bookingId:booking.id,rating:1,comment:'Test review'};
+ assert.equal((await call('salon-review',review,users.other)).status,403);
+ assert.equal((await call('salon-review',review)).status,200);
+ assert.equal((await call('salon-review',review)).status,200);
+ const updated=(await db.doc('salons/'+id).get()).data();
+ assert.equal(updated.rating,4.6);
+ assert.equal(updated.reviewCount,1);
+ assert.equal((await db.doc('salons/'+id+'/reviews/'+booking.id).get()).data().authorUid,users.customer.uid);
+ const scoreRef=db.doc('customerScores/'+users.customer.uid);
+ const initial=(await scoreRef.get()).data()?.score??5;
+ const rating={bookingId:booking.id,rating:2};
+ assert.equal((await call('customer-rating',rating,users.other)).status,403);
+ assert.equal((await call('customer-rating',rating,users.owner)).status,200);
+ assert.equal((await call('customer-rating',rating,users.owner)).status,200);
+ const expected=amount=>Math.max(0,Math.round((initial-amount)*10)/10);
+ assert.equal((await scoreRef.get()).data().score,expected(.3));
+ assert.equal((await direct('customerScores/'+users.customer.uid,'GET',null,users.other)).status,200);
+ assert.equal((await direct('customerScores/'+users.customer.uid,'PATCH',{score:{integerValue:'5'}},users.customer)).status,403);
+ const cancellation=await success(input({salonId:id,appointmentTime:'12:00'}));
+ for(let i=0;i<2;i++)assert.equal((await call('updateBookingStatus',{bookingId:cancellation.id,status:'cancelled'})).status,200);
+ assert.equal((await scoreRef.get()).data().score,expected(.5));
 });

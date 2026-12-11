@@ -1,0 +1,21 @@
+import {useState} from 'react';
+import {IMAGE_SIZES} from '../data/salonImages';
+import type {Salon} from '../types/salon';
+import {useSalonPhotos} from '../hooks/useSalonPhotos';
+import {saveSalonPhoto} from '../services/salonMediaService';
+import {compressSalonPhoto} from '../utils/salonPhoto';
+import {ImageWithFallback} from './ImageWithFallback';
+function PhotoSlot({salonId,slot,label,src}:{salonId:string;slot:string;label:string;src?:string}) {
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[link,setLink]=useState('');
+ async function run(action:()=>Promise<void>){setBusy(true);setError('');try{await action();setLink('');}catch{setError('Şəkil saxlanmadı. Formatı, ölçünü və salon sahibinin icazəsini yoxlayın.');}finally{setBusy(false);}}
+ return <div className="border-t border-[#392B26]/15 py-4 space-y-3 min-w-0"><h4 className="text-sm font-semibold">{label}</h4>
+ {src&&<div className="w-28 h-24 overflow-hidden rounded-sm"><ImageWithFallback loading="lazy" sizes={IMAGE_SIZES.photoManagerPreview} src={src} alt={label}/></div>}
+ <label className="block text-xs space-y-2"><span>Qalereyadan və ya cihazdan seç</span><input aria-label={label+' — fayl seç'} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="block w-full text-xs" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void run(async()=>saveSalonPhoto(salonId,slot,await compressSalonPhoto(file)));}}/></label>
+ <label className="block text-xs space-y-2"><span>Və ya şəkilin HTTPS linki</span><input type="url" value={link} disabled={busy} onChange={e=>setLink(e.target.value)} placeholder="https://..." className="w-full border-b border-[#392B26]/30 bg-transparent py-2 text-sm"/></label>
+ <div className="flex gap-3 text-xs"><button type="button" disabled={busy||!link.trim()} onClick={()=>void run(()=>saveSalonPhoto(salonId,slot,link.trim()))}>Linki saxla</button>{src&&<button type="button" disabled={busy} onClick={()=>void run(()=>saveSalonPhoto(salonId,slot,null))}>Şəkli sil</button>}</div>
+ {busy&&<p role="status" className="text-xs">Şəkil hazırlanır və saxlanır...</p>}{error&&<p role="alert" className="text-xs text-[#B3392D]">{error}</p>}
+ </div>;
+}
+function Editor({salon}:{salon:Salon}) {const {photos,error}=useSalonPhotos(salon.id,true);return <div className="grid sm:grid-cols-2 gap-x-6">{error&&<p role="alert">{error}</p>}{[['cover','Salonun əsas şəkli'],...Array.from({length:4},(_,i)=>['gallery-'+(i+1),'Qalereya şəkli '+(i+1)]),...salon.staff.map(s=>['staff-'+s.id,s.fullName+' — usta şəkli'])].map(([slot,label])=><PhotoSlot key={slot} salonId={salon.id} slot={slot} label={label} src={photos[slot]}/>)}</div>;}
+export function SalonPhotoManager({salon}:{salon:Salon}) {const [open,setOpen]=useState(false);return <section className="m-4 sm:m-6 p-4 border border-[#392B26]/15 rounded-md"><button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="font-semibold text-sm">Salon və usta şəkilləri {open?'−':'+'}</button>{open&&<><p className="sb-copy text-xs text-[#65554F] my-3">Cihazdan şəkil yükləyin və ya HTTPS şəkil linki əlavə edin.</p><Editor salon={salon}/></>}</section>;}
+

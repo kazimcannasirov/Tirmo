@@ -1,0 +1,307 @@
+import { Reveal } from './Reveal';
+import { useDeferredValue, useMemo } from 'react';
+import { MapPin, Plus, RotateCcw, Search } from 'lucide-react';
+import type {
+  AppView,
+  Salon,
+  SalonCategory,
+  SalonFilterState,
+  SortOption,
+} from '../types/salon';
+import {
+  CATEGORY_OPTIONS,
+  SORT_OPTIONS,
+  filterAndSortSalons,
+} from '../utils/salonFilters';
+import { SalonCard } from './SalonCard';
+
+interface DirectoryPageProps {
+  approvedSalons: Salon[];
+  approvedSalonsLoading: boolean;
+  approvedSalonsError: string | null;
+  locationOptions: string[];
+  filters: SalonFilterState;
+  onFiltersChange: (next: SalonFilterState) => void;
+  onResetFilters: () => void;
+  onOpenSalon: (slug: string) => void;
+  onNavigate: (view: AppView) => void;
+}
+
+export function DirectoryPage({
+  approvedSalons,
+  approvedSalonsLoading,
+  approvedSalonsError,
+  locationOptions,
+  filters,
+  onFiltersChange,
+  onResetFilters,
+  onOpenSalon,
+  onNavigate,
+}: DirectoryPageProps) {
+  const deferredFilters = useDeferredValue(filters);
+  const filteredApproved = useMemo(() => filterAndSortSalons(approvedSalons, deferredFilters), [approvedSalons, deferredFilters]);
+  const totalCount = filteredApproved.length;
+
+  const hasActiveFilters =
+    filters.query.trim().length > 0 ||
+    filters.category !== 'all' ||
+    filters.location !== 'all' ||
+    filters.onlyOpenNow ||
+    filters.unisexOnly ||
+    filters.sortBy !== 'recommended';
+
+  return (
+    <div className="sb-quiet-page max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[60px] pb-[96px] lg:pt-[96px] lg:pb-[144px]">
+      {/* Editorial Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-10 lg:pb-12 border-b border-[#392B26]/20">
+        <div className="space-y-5 max-w-3xl">
+          
+          <Reveal as="h1" className="sb-display text-[clamp(2.65rem,6.5vw,5.5rem)] leading-[1] tracking-[-0.035em] text-[#392B26]">
+            Salonlar və <em className="font-normal">baxım studiyaları</em>
+          </Reveal>
+          
+        </div>
+
+        <div className="flex flex-wrap lg:flex-col lg:items-end items-center gap-4 shrink-0">
+          <p
+            aria-live="polite"
+            className="text-sm font-medium text-[#65554F] tabular-nums"
+          >
+            <span className="font-bold text-[#392B26]">{totalCount}</span>{' '}
+            salon tapıldı
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'registerSalon' })}
+            className="sb-button-outline inline-flex items-center gap-2 px-4 py-3 text-xs whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Salonunu əlavə et</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <section
+        aria-label="Axtarış və filtrlər"
+        className="mt-8 bg-[#FDFBF7]/60 border border-[#392B26]/15 p-4 sm:p-6 lg:p-7 space-y-6"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div className="md:col-span-5">
+            <label
+              htmlFor="directory-search"
+              className="block text-[10px] uppercase tracking-[0.12em] font-semibold text-[#65554F] mb-2"
+            >
+              Axtarış
+            </label>
+            <div className="relative">
+              <Search
+                className="w-4 h-4 text-[#65554F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                id="directory-search"
+                type="text"
+                value={filters.query}
+                onChange={(e) =>
+                  onFiltersChange({ ...filters, query: e.target.value })
+                }
+                placeholder="Salon adı, xidmət və ya küçə..."
+                className="w-full h-11 pl-9 pr-3 text-sm bg-transparent border-0 border-b border-[#392B26]/25 rounded-none text-[#392B26] placeholder:text-[#65554F]/65 focus:border-[#AD8B60] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-4">
+            <label
+              htmlFor="directory-location"
+              className="block text-[10px] uppercase tracking-[0.12em] font-semibold text-[#65554F] mb-2"
+            >
+              Şəhər və ya rayon
+            </label>
+            <div className="relative">
+              <MapPin
+                className="w-4 h-4 text-[#65554F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <select
+                id="directory-location"
+                value={filters.location}
+                onChange={(e) =>
+                  onFiltersChange({ ...filters, location: e.target.value })
+                }
+                className="w-full h-11 pl-9 pr-3 text-sm bg-transparent border-0 border-b border-[#392B26]/25 rounded-none text-[#392B26] focus:border-[#AD8B60] focus:outline-none"
+              >
+                <option value="all">Bütün şəhər və rayonlar</option>
+                {locationOptions
+                  .filter((loc) => loc !== 'all')
+                  .map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="md:col-span-3">
+            <label
+              htmlFor="directory-sort"
+              className="block text-[10px] uppercase tracking-[0.12em] font-semibold text-[#65554F] mb-2"
+            >
+              Sıralama
+            </label>
+            <select
+              id="directory-sort"
+              value={filters.sortBy}
+              onChange={(e) =>
+                onFiltersChange({
+                  ...filters,
+                  sortBy: e.target.value as SortOption,
+                })
+              }
+              className="w-full h-11 px-3 text-sm bg-transparent border-0 border-b border-[#392B26]/25 rounded-none text-[#392B26] focus:border-[#AD8B60] focus:outline-none"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 pt-4 border-t border-[#392B26]/12">
+          <div
+            role="group"
+            aria-label="Kateqoriya filtrləri"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            {CATEGORY_OPTIONS.map((cat) => {
+              const isSelected = filters.category === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    onFiltersChange({
+                      ...filters,
+                      category: cat.value as SalonCategory | 'all',
+                    })
+                  }
+                  className={`py-2 text-xs font-semibold border-b transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSelected
+                      ? 'text-[#392B26] border-[#392B26]'
+                      : 'text-[#65554F] border-transparent '
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-4">
+            <label className="inline-flex items-center gap-2 min-h-11 text-xs text-[#392B26] cursor-pointer"><input type="checkbox" checked={Boolean(filters.unisexOnly)} onChange={event => onFiltersChange({...filters, unisexOnly: event.target.checked})} className="accent-[#392B26]" />Unisex / Ailəvi</label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#392B26] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={filters.onlyOpenNow}
+                onChange={(e) =>
+                  onFiltersChange({
+                    ...filters,
+                    onlyOpenNow: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 accent-[#392B26] rounded"
+              />
+              <span>Yalnız hazırda açıq olanlar</span>
+            </label>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D44D3F] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Filtrləri sıfırla</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Section 1: Real Approved Firestore Salons */}
+      <section aria-labelledby="approved-salons-heading" aria-busy={filters !== deferredFilters} className="mt-14 lg:mt-20 space-y-7">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3 border-b border-[#392B26]/10">
+          <div>
+            
+            <Reveal as="h2"
+              id="approved-salons-heading"
+              className="sb-display text-3xl sm:text-4xl leading-tight text-[#392B26]"
+            >
+              Təsdiqlənmiş salonlar
+            </Reveal>
+          </div>
+          <span className="text-xs font-medium text-[#65554F] tabular-nums">
+            {filteredApproved.length} təsdiqlənmiş biznes
+          </span>
+        </div>
+
+        {approvedSalonsError && (
+          <div
+            role="alert"
+            className="bg-[#D44D3F]/8 border border-[#D44D3F]/30 rounded-md p-4 text-xs sm:text-sm font-medium text-[#B3392D]"
+          >
+            {approvedSalonsError}
+          </div>
+        )}
+
+        {approvedSalonsLoading ? (
+          <div className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-md p-6 text-sm text-[#65554F]">
+            Təsdiqlənmiş salonlar yüklənir...
+          </div>
+        ) : approvedSalons.length === 0 ? (
+          <div className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-md p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-2xl">
+              <Reveal as="h3" className="text-base font-bold text-[#392B26]">
+                Hazırda təsdiqlənmiş real salon qeydiyyatı yoxdur
+              </Reveal>
+              
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'registerSalon' })}
+              className="sb-button-primary inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Salonunu əlavə et</span>
+            </button>
+          </div>
+        ) : filteredApproved.length === 0 ? (
+          <div className="bg-[#FDFBF7] border border-[#392B26]/12 rounded-md p-6 text-sm text-[#65554F]">
+            Seçilmiş axtarış və filtrlərə uyğun təsdiqlənmiş salon tapılmadı.
+          </div>
+        ) : (
+          <div
+            data-testid="approved-salon-directory-grid"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-10 lg:gap-x-9 lg:gap-y-14"
+          >
+            {filteredApproved.map((salon,index) => (
+              <SalonCard
+                index={index}
+                key={salon.id}
+                salon={salon}
+                onOpenSalon={onOpenSalon}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+
+    </div>
+  );
+}

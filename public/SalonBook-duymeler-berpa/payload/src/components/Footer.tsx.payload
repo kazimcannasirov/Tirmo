@@ -1,0 +1,71 @@
+import { SALON_CATEGORY_OPTIONS } from '../utils/salonCategories';
+import { Reveal } from './Reveal';
+import { memo } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import type { AppView } from '../types/salon';
+import { SalonBookLogo } from './SalonBookLogo';
+
+interface FooterProps {
+  onNavigate: (view: AppView) => void;
+}
+
+export const Footer = memo(function Footer({ onNavigate }: FooterProps) {
+  return (
+    <footer className="sb-paper border-t border-[#392B26]/18 text-[#392B26]">
+      <div className="sb-container">
+        <div className="py-[72px] sm:py-24 lg:py-[120px] border-b border-[#392B26]/18 flex flex-col md:flex-row md:items-end justify-between gap-8">
+          <div className="space-y-5">
+            <Reveal as="h2" className="sb-display text-[clamp(3.4rem,7.2vw,7rem)] max-w-3xl">Növbəti görüşünüz<br /><em>gözəl başlasın.</em></Reveal>
+          </div>
+          <button type="button" onClick={() => onNavigate({ name: 'directory' })} className="inline-flex items-center gap-5 self-start md:self-auto group pb-2 text-sm font-semibold">
+            Salonları kəşf et
+            <span className="w-14 h-14 sm:w-16 sm:h-16 border border-[#392B26]/25 rounded-full inline-flex items-center justify-center transition-colors "><ArrowUpRight className="w-6 h-6" aria-hidden="true" /></span>
+          </button>
+        </div>
+
+        <div className="py-[72px] lg:py-24 grid grid-cols-2 lg:grid-cols-12 gap-x-8 gap-y-10">
+          <div className="col-span-2 lg:col-span-5 space-y-4">
+            <SalonBookLogo
+              variant="full"
+              tone="dark"
+              size="md"
+              onNavigateHome={() => onNavigate({ name: 'home' })}
+            />
+            
+          </div>
+
+          <div className="lg:col-span-2 space-y-4">
+            <Reveal as="h3" className="sb-eyebrow text-[#8C6D46]">Kəşf edin</Reveal>
+            <ul className="space-y-2.5">
+              <li><button type="button" onClick={() => onNavigate({ name: 'directory' })} className="sb-footer-link">Bütün salonlar</button></li>
+              {SALON_CATEGORY_OPTIONS.map(option => <li key={option.value}><button type="button" onClick={() => onNavigate({name:'directory',initialCategory:option.value})} className="sb-footer-link">{option.label}</button></li>)}
+            </ul>
+          </div>
+
+          <div className="lg:col-span-2 space-y-4">
+            <Reveal as="h3" className="sb-eyebrow text-[#8C6D46]">Şəhərlər</Reveal>
+            <ul className="space-y-2.5">
+              <li><button type="button" onClick={() => onNavigate({ name: 'directory', initialLocation: 'Bakı' })} className="sb-footer-link">Bakı salonları</button></li>
+              <li><button type="button" onClick={() => onNavigate({ name: 'directory', initialLocation: 'Gəncə' })} className="sb-footer-link">Gəncə salonları</button></li>
+              <li><button type="button" onClick={() => onNavigate({ name: 'directory', initialLocation: 'Sumqayıt' })} className="sb-footer-link">Sumqayıt salonları</button></li>
+            </ul>
+          </div>
+
+          <div className="lg:col-span-3 space-y-4">
+            <Reveal as="h3" className="sb-eyebrow text-[#8C6D46]">Salon sahibləri üçün</Reveal>
+            <ul className="space-y-2.5">
+              <li><button type="button" onClick={() => onNavigate({ name: 'registerSalon' })} className="sb-footer-link">Salonunu əlavə et</button></li>
+              <li><button type="button" onClick={() => onNavigate({ name: 'mySalons' })} className="sb-footer-link">Salonlarım</button></li>
+              <li><button type="button" onClick={() => onNavigate({ name: 'about' })} className="sb-footer-link">Platforma haqqında</button></li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="py-6 border-t border-[#392B26]/18 flex flex-col sm:flex-row justify-between gap-3 text-[11px] text-[#75695E]">
+          <p>© {new Date().getFullYear()} SalonBook Azərbaycan. Bütün hüquqlar qorunur.</p>
+          <p>Bakı, Azərbaycan <span className="mx-2">·</span> Qiymətlər AZN ilədir</p>
+        </div>
+      </div>
+    </footer>
+  );
+});

@@ -1,0 +1,210 @@
+[
+  {
+    "file": "src/components/AboutPage.tsx",
+    "sha256": "a7a830259e1eb8a3b106b37bd9686c8a3518c1a91cc0404158be074b1aaf8e59",
+    "acceptedBefore": [
+      "30bad084e500b3bd4f47e878d6c9ae0914f3a21fc5629fe6c0978a843985d282",
+      "a7a830259e1eb8a3b106b37bd9686c8a3518c1a91cc0404158be074b1aaf8e59"
+    ]
+  },
+  {
+    "file": "src/components/AdminDashboardPage.tsx",
+    "sha256": "8a57b516e5d3af8a2ddf75b5342ec32593dbc3a050e6fbe1cc8125a08caaa76a",
+    "acceptedBefore": [
+      "1d9031503e1ede8044350455838718ca145d4eba5f0df1d6006fab6852ecd349",
+      "8a57b516e5d3af8a2ddf75b5342ec32593dbc3a050e6fbe1cc8125a08caaa76a"
+    ]
+  },
+  {
+    "file": "src/components/AvailabilityCalendarPicker.tsx",
+    "sha256": "ea5f3692c06e3acac1b15379d4f46ea329816cb6b8d076fbab67566b8a388559",
+    "acceptedBefore": [
+      "ea5f3692c06e3acac1b15379d4f46ea329816cb6b8d076fbab67566b8a388559",
+      "f5f7423cb812153d8eddf12d08bd8628a57b956f8ce3f902f86c84f2a4deebbf"
+    ]
+  },
+  {
+    "file": "src/components/BookingNotificationsPanel.tsx",
+    "sha256": "7ba349c06451a6e84d4668f26e7993d5527a621b66429bb4798323572e239793",
+    "acceptedBefore": [
+      "7ba349c06451a6e84d4668f26e7993d5527a621b66429bb4798323572e239793",
+      "88bd43e27d733940cbc9f65e3204dad9374090cea6f02da8f10fe27564e791f4"
+    ]
+  },
+  {
+    "file": "src/components/BookingPreviewModal.tsx",
+    "sha256": "a45246b56effb8ddb691adf9ba7366015f9bc9f07eccace654017e108a73b2d1",
+    "acceptedBefore": [
+      "5cdd827d70ea115572b702823c36f6d240c617b88414eb4257c8afbb5d497c8c",
+      "a45246b56effb8ddb691adf9ba7366015f9bc9f07eccace654017e108a73b2d1"
+    ]
+  },
+  {
+    "file": "src/components/CustomerProfilePage.tsx",
+    "sha256": "e4508738337ec1540e329fb893aeaca134ef8e431c7eb693d056a3969ac72ed1",
+    "acceptedBefore": [
+      "a6807158064fe44c7830d82d0799b0c91a6a22a21ce65caad51be8bad9c22041",
+      "e4508738337ec1540e329fb893aeaca134ef8e431c7eb693d056a3969ac72ed1"
+    ]
+  },
+  {
+    "file": "src/components/DirectoryPage.tsx",
+    "sha256": "7676a147bf82bf45a46d0a97a12b9e460434c31b38647328fb6f496e3a71870a",
+    "acceptedBefore": [
+      "6075397f27e4bd5374f93a4e8b6ba534398bc96794ca9a072321c860a999dfcb",
+      "7676a147bf82bf45a46d0a97a12b9e460434c31b38647328fb6f496e3a71870a"
+    ]
+  },
+  {
+    "file": "src/components/Footer.tsx",
+    "sha256": "166b13042e6284d199bfb3e6adaaba59eda3c40dc392e98024c4d43bb498f3df",
+    "acceptedBefore": [
+      "812747930bb3b6f6bee04229d090686c822c2c8afe37db239d91116b8aea9db8",
+      "f4a891a3ce542ee4c40b3418bae9eb0e779c5018ad9b71ffdad09a5ce12621c2"
+    ]
+  },
+  {
+    "file": "src/components/HeroSection.tsx",
+    "sha256": "0325200a36fe57e3070e5ed949149f942c42ad64f209f5478dfa0e2a248c2e71",
+    "acceptedBefore": [
+      "1c13bce878d158a0befe219d0f684e9ba25c5b5701f845656f27298253c5e512",
+      "6810f796ed31773dce75f9cb41206275bdd312ec6d3783528e124adbb289f577"
+    ]
+  },
+  {
+    "file": "src/components/HomePage.tsx",
+    "sha256": "d7cb4ab751c2d610775a9f14a8441bb6bcdd13caaab9a482776109ea101962cf",
+    "acceptedBefore": [
+      "3ef1158971844a2dea1ecfb7d488b7c1763b69b8ce3726c8056d0d2611ef4273",
+      "d7cb4ab751c2d610775a9f14a8441bb6bcdd13caaab9a482776109ea101962cf"
+    ]
+  },
+  {
+    "file": "src/components/LoginPage.tsx",
+    "sha256": "3ff44ac15875476c549a27dba182608fb7f3bb8da8b86fbe457025421c295294",
+    "acceptedBefore": [
+      "3ff44ac15875476c549a27dba182608fb7f3bb8da8b86fbe457025421c295294",
+      "f838fa85b56a5676497153d5f6859ad3b0a58862c02382694cc43a3be843e73c"
+    ]
+  },
+  {
+    "file": "src/components/ManualBookingPanel.tsx",
+    "sha256": "8dd256c0cb9836933ac22c71c8e8649c5833b9586323a45f51eca0aeb0878c41",
+    "acceptedBefore": [
+      "1692f3491ffd9d798e8d206f2f81b2ef71d9e00ab872e88e3b963773a510ea67",
+      "8dd256c0cb9836933ac22c71c8e8649c5833b9586323a45f51eca0aeb0878c41"
+    ]
+  },
+  {
+    "file": "src/components/MigrationBackupAndPreviewPanel.tsx",
+    "sha256": "c9c44e88e487f91467f08177f2cee3312b1fd22cebf877a954d93f836c221823",
+    "acceptedBefore": [
+      "b17334577b5d28b0ecf80e4ae6d4dc89f6f2615aea161bf4cd7422c3a74b23ad",
+      "c9c44e88e487f91467f08177f2cee3312b1fd22cebf877a954d93f836c221823"
+    ]
+  },
+  {
+    "file": "src/components/MigrationReadinessCheckPanel.tsx",
+    "sha256": "fd272232f4171eb7d02bc5735a6279a901fd139eb5a2376dcd364fe5f1876c6d",
+    "acceptedBefore": [
+      "4eb282d1316b6841cd16460021f420955f3912d5876ba37817cc35c746b11554",
+      "fd272232f4171eb7d02bc5735a6279a901fd139eb5a2376dcd364fe5f1876c6d"
+    ]
+  },
+  {
+    "file": "src/components/MySalonsPage.tsx",
+    "sha256": "a25753e60785b6163400c6691789d226f7271a7157f3021a71eb8e5a396853f9",
+    "acceptedBefore": [
+      "55069e7c84962c953359bab729eb893410d310a180f0d4fcae4eef78b5aed2dd",
+      "a25753e60785b6163400c6691789d226f7271a7157f3021a71eb8e5a396853f9"
+    ]
+  },
+  {
+    "file": "src/components/Navbar.tsx",
+    "sha256": "f12c314d4ac2c4c463db6467c2d9ee13df35dcd2eccfdc17d7285fd995d8ea2c",
+    "acceptedBefore": [
+      "4411d8444b4af14e2520099484c2af1394b0f973bde4d5b963b019aaadb46cbb",
+      "f2ed5de4ad194f3bd71da3eb8891c281217f561a4ef132cbd92bfd36336443c5"
+    ]
+  },
+  {
+    "file": "src/components/RescheduleBookingControl.tsx",
+    "sha256": "1377fff296fbdc150c2805032d129da12dd0c795826bea2ce9a81d25efdfe91a",
+    "acceptedBefore": [
+      "1377fff296fbdc150c2805032d129da12dd0c795826bea2ce9a81d25efdfe91a",
+      "38933c96415dc057c5abb09417a7c55e1e577d666e94b0ecf250b2bb6dd60b2e"
+    ]
+  },
+  {
+    "file": "src/components/SalonCard.tsx",
+    "sha256": "66be389e0ac645c383b085fda0686196ef34dc02a54c3f113ad9a827d2b06a74",
+    "acceptedBefore": [
+      "a62d062dea08d9eb9e5d12835e23c6cdf530ee6da295eea4adfddd12edd873f5",
+      "f896e8ce3efc6cd9f7bc7a16fdacad837a7f20f35dd6cc465129fbece1cf2ba2"
+    ]
+  },
+  {
+    "file": "src/components/SalonCategorySelector.tsx",
+    "sha256": "85a85c9562402539c0ef235cbe1462275ae23d96032752a96bacb5e21c797457",
+    "acceptedBefore": [
+      "3495dfb8ef614b8c44113414ea9d19f522f200bcd069ba3c4cea9acdf182845d",
+      "85a85c9562402539c0ef235cbe1462275ae23d96032752a96bacb5e21c797457"
+    ]
+  },
+  {
+    "file": "src/components/SalonPhotoManager.tsx",
+    "sha256": "5fd7434fc4a73c27b73f79e178caae6880e650cff22adeb0b233187f24c17bbd",
+    "acceptedBefore": [
+      "5fd7434fc4a73c27b73f79e178caae6880e650cff22adeb0b233187f24c17bbd",
+      "d05f61da4989344724d027dcbf38b5b3f4f448b0e560660bee84ddfcc61d549a"
+    ]
+  },
+  {
+    "file": "src/components/SalonProfilePage.tsx",
+    "sha256": "8312dda8dbf1a418b5ffc523847c3ec972e68b58641a693a962e338e273bcf33",
+    "acceptedBefore": [
+      "59349fcbc8c6985dc3f1eeee28918eb0518af83b135522799aceff1a57d4074c",
+      "8312dda8dbf1a418b5ffc523847c3ec972e68b58641a693a962e338e273bcf33"
+    ]
+  },
+  {
+    "file": "src/components/SalonRegistrationPage.tsx",
+    "sha256": "703545ac0afbc52ba1714c30f957ec1f14361d63e8902143287774c84f7f3d1c",
+    "acceptedBefore": [
+      "703545ac0afbc52ba1714c30f957ec1f14361d63e8902143287774c84f7f3d1c",
+      "b972b5036bb12e0638c5cebfbbadd16038782b3ef1f0e1fd213bd84cefcb5826"
+    ]
+  },
+  {
+    "file": "src/components/SalonSchedulingManager.tsx",
+    "sha256": "89074344c751f361bc517d2adfade7bef7e201021029ca43e7c6815851837231",
+    "acceptedBefore": [
+      "89074344c751f361bc517d2adfade7bef7e201021029ca43e7c6815851837231",
+      "e474a3b0b4b22c24b74f676e6f0755951abc09fec75e042609e7c34e6c85ec46"
+    ]
+  },
+  {
+    "file": "src/components/SalonSubscriptionPanel.tsx",
+    "sha256": "fdc9f2f8a87f6b98178647351b8a444d874a68eee5ccb700f540f07fae57da50",
+    "acceptedBefore": [
+      "e0e0f4601c541be1c592d2da1bd77e5bc6fbb14953b2acba2c391d9ebcec3607",
+      "fdc9f2f8a87f6b98178647351b8a444d874a68eee5ccb700f540f07fae57da50"
+    ]
+  },
+  {
+    "file": "src/components/StaffTimeOffEditor.tsx",
+    "sha256": "9f03f7a6f84d40c660d7601d119617833721632d0124ed61a29522e0234f9d68",
+    "acceptedBefore": [
+      "9f03f7a6f84d40c660d7601d119617833721632d0124ed61a29522e0234f9d68",
+      "ed744aec6d5248a2903e4a9d26d7d487058c85b56ffb636207a0e504bb8fc1ef"
+    ]
+  },
+  {
+    "file": "src/index.css",
+    "sha256": "bc996205da7634ed85b1831ca0d04556cfc322eab0f28c8013617ecb200e516e",
+    "acceptedBefore": [
+      "bc996205da7634ed85b1831ca0d04556cfc322eab0f28c8013617ecb200e516e",
+      "e6cc731d65bf822b5c1fd6642d4d8df5cf13be9ef2528edda3f53082739757c8"
+    ]
+  }
+]

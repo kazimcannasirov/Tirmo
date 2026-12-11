@@ -1,4 +1,7 @@
 {
+  "salonManagement": {"gallery": "Gallery", "menu": "Salon menu", "profile": "Salon profile", "operations": "Operations", "account": "Sharing and account", "details": "Basic information", "photos": "Photos", "services": "Services", "staff": "Specialists", "schedules": "Working hours", "preview": "Preview", "share": "Share link and QR", "subscription": "Subscription", "back": "Back to menu"},
+  "staffPublic": {"team": "Specialists", "bio": "Bio (optional)", "missing": "Specialist not found", "services": "Services and prices", "book": "Book with {{name}}"},
+  "reputation": {"age": "Age", "invalidAge": "Enter your age as a whole number.", "customerScore": "Customer score", "score": "Score: {{score}}", "stars": "{{count}} stars", "rateCustomer": "Rate customer", "customerRating": "Rating given to customer", "ratingError": "Could not save the rating. Try again.", "completedOnly": "You need a completed appointment at this salon to leave a review.", "share": "Share"},
   "ownerWelcome": {"named": "Welcome, {{name}}!", "greeting": "Welcome!", "intro": "Start managing your salon on Tirmo.", "pending": "Awaiting approval", "approved": "Approved", "rejected": "Not approved", "pendingHint": "Your application is under review. You can complete your salon details in the meantime.", "approvedHint": "Your salon is ready. Manage opening hours and bookings from your dashboard.", "rejectedHint": "Review your salon details and contact support for the next step.", "guide": "First steps", "photos": "Salon photos", "photosHint": "Add real photos of your salon and work for customers.", "services": "Services and specialists", "servicesHint": "Review services, prices and your team’s working hours.", "bookings": "Bookings and subscription", "bookingsHint": "Track booking status, your plan and your trial in the dashboard.", "continue": "Open owner workspace"},
   "siteTheme": {"light": "Light mode", "dark": "Dark mode", "system": "System mode", "switch": "{{current}} · Switch to {{next}}"},
   "salonBrowse": {"pagination": "Salon pages", "previous": "Previous page", "next": "Next page", "page": "Page {{page}}", "favorite": "{{salon}} · Favorite", "save": "Add to favorites", "remove": "Remove from favorites", "favorites": "Favorites", "empty": "You have no favorite salons."},
@@ -1382,6 +1385,7 @@
     "m4b63cc5b24": "About the Platform"
   },
   "salon": {
+    "reviewSubmitError": "We couldn’t submit your review. Please try again.",
     "mf747fd19ef": "{{brand}} — Home page",
     "mf70662d4e6": "{{brand}}",
     "mb6a53e5068": "Approved salon",
@@ -1609,7 +1613,7 @@
     "experience_many": "{{count}} years of experience",
     "experience_other": "{{count}} years of experience",
     "photoUpload": {
-      "dropzone": "Drag an image here or choose a file",
+      "dropzone": "Add photo",
       "formats": "JPG, PNG, WebP · up to 12 MB",
       "remove": "Remove {{label}} photo"
     },
@@ -1827,7 +1831,7 @@
   },
   "discovery": {
     "eyebrow": "Services",
-    "title": "What are you looking for?",
+    "title": "Service categories",
     "barber": "Barber",
     "beauty": "Beauty salon",
     "nails": "Nails",

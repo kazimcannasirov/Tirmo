@@ -1,3 +1,5 @@
+import {ScoreBadge} from './RatingControls';
+import {reputationScore} from '../utils/reputation';
 import {SalonFavoriteButton} from './SalonFavoriteButton';
 import {memo,useEffect,useRef,useState} from 'react';
 import {ArrowRight,MapPin,Star,Clock,Check,ImageOff} from 'lucide-react';
@@ -32,11 +34,11 @@ function DiscoveryCard({salon,onOpenSalon,nextSlot}:Pick<Props,'salon'|'onOpenSa
  const photo=photos.cover || [1,2,3,4].map(index=>photos['gallery-'+index]).find(Boolean);
  const service=salon.services.find(item=>item.isActive!==false);
  return <article ref={card} className="tirmo-discovery-card">
-  {photo&&<div className="tirmo-discovery-photo"><ImageWithFallback src={photo} alt={salon.name} width={960} height={720} loading="lazy" className="sk-cover-image"/></div>}
+  {photo&&<div className="tirmo-discovery-photo"><ImageWithFallback src={photo} alt={salon.name} width={960} height={720} loading="lazy" className="sk-cover-image"/><div className="tirmo-photo-favorite"><SalonFavoriteButton salonId={salon.id} salonName={salon.name}/></div></div>}
   <div className="tirmo-discovery-card-body">
    <div className="tirmo-discovery-card-top">
     <span>{salon.categories.slice(0,2).map(salonCategoryLabel).join(' · ')}</span>
-    {salon.reviewCount>0&&<span><Star size={13} aria-hidden="true"/> {formatNumber(salon.rating,{maximumFractionDigits:1})} ({formatNumber(salon.reviewCount)})</span>}
+    {!salon.isDemo&&<span><ScoreBadge score={reputationScore(salon.reviewCount>0?salon.rating:undefined)}/> ({formatNumber(salon.reviewCount)})</span>}
    </div>
    <h2><a href={appViewToHash({name:'profile',salonSlug:salon.slug})} onClick={event=>{
     if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -52,7 +54,7 @@ function DiscoveryCard({salon,onOpenSalon,nextSlot}:Pick<Props,'salon'|'onOpenSa
    {nextSlot&&<p className="tirmo-card-next-slot"><Clock size={15} aria-hidden="true"/>
     <span><strong>{tx('nextAvailability.'+nextSlot.day)} {formatClock(nextSlot.time)}</strong>{nextSlot.serviceName&&<> · {nextSlot.serviceName}</>}</span>
    </p>}
-   <footer><SalonFavoriteButton salonId={salon.id} salonName={salon.name}/><Button variant="secondary" aria-label={tx('salon.mb4f2f1dcea',{v0:salon.name})} onClick={()=>onOpenSalon(salon.slug)}>{tx('discoveryRefresh.viewSalon')}</Button></footer>
+   <footer>{!photo&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<Button className="tirmo-card-view" variant="secondary" aria-label={tx('salon.mb4f2f1dcea',{v0:salon.name})} onClick={()=>onOpenSalon(salon.slug)}>{tx('discoveryRefresh.viewSalon')}</Button></footer>
   </div>
  </article>;
 }

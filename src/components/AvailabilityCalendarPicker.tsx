@@ -1,6 +1,7 @@
 import {Button} from './ui/Button.jsx';
 import {useState,useEffect} from 'react';
-import {activeLocale,formatClock} from '../i18n/core';
+import {activeLanguage,formatClock} from '../i18n/core';
+import {displayCalendarMonth} from '../utils/displayDate';
 import {systemText} from "../i18n/core";
 import { useSiteLanguage } from "../i18n/react";
 import { tx } from "../i18n/core";
@@ -51,10 +52,11 @@ export function AvailabilityCalendarPicker({
   const selectedCalDay =
     calendarDays.find((d) => d.dateIso === selectedDateIso) ?? calendarDays[0];
 
-  const [month,setMonth]=useState(selectedDateIso.slice(0,7));
+  const [visibleMonth,setMonth]=useState(selectedDateIso.slice(0,7));
   useEffect(()=>setMonth(selectedDateIso.slice(0,7)),[selectedDateIso]);
-  const firstMonth=calendarDays[0]?.dateIso.slice(0,7)??month;
-  const lastMonth=calendarDays.at(-1)?.dateIso.slice(0,7)??month;
+  const firstMonth=calendarDays[0]?.dateIso.slice(0,7)??todayIso.slice(0,7);
+  const lastMonth=calendarDays.at(-1)?.dateIso.slice(0,7)??firstMonth;
+  const month=visibleMonth<firstMonth?firstMonth:visibleMonth>lastMonth?lastMonth:visibleMonth;
   const knownDates=new Map(calendarDays.map(day=>[day.dateIso,day]));
   const [year,monthNumber]=month.split('-').map(Number);
   const monthDate=new Date(Date.UTC(year,monthNumber-1,1,12));
@@ -64,8 +66,7 @@ export function AvailabilityCalendarPicker({
     const dateIso=`${month}-${String(index+1).padStart(2,'0')}`;
     return knownDates.get(dateIso)??{dateIso,...formatIsoDateAz(dateIso),dayKey:STAFF_WEEK_DAYS[(new Date(`${dateIso}T12:00:00Z`).getUTCDay()+6)%7].dayKey,isToday:dateIso===todayIso,isTomorrow:false,isWorkingDay:false,availableCount:0};
   });
-  const monthName=new Intl.DateTimeFormat(activeLocale(),{month:'long',timeZone:'UTC'}).format(monthDate);
-  const monthLabel=`${monthName} ${year}`;
+  const monthLabel=displayCalendarMonth(year,monthNumber,activeLanguage());
   const moveMonth=(direction:number)=>{const date=new Date(Date.UTC(year,monthNumber-1+direction,1));setMonth(`${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}`);};
 
   return (
@@ -132,7 +133,7 @@ export function AvailabilityCalendarPicker({
               ))}
             </div>
 
-            {/* 21-day Interactive Calendar Cells */}
+            {/* Calendar cells for the visible month */}
             <div
               role="group"
               aria-label={tx("common.mffc544b8a1")}

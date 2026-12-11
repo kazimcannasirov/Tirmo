@@ -118,7 +118,7 @@ export function SalonBookLogo({
         <span className="inline-flex items-baseline gap-2.5 min-w-0">
           <span
             style={{color:tone==='light'?'#F6F3EC':'#1F1E1C'}}
-            className={`tirmo-wordmark ${sizeSpec.textClass} font-semibold tracking-tight leading-none ${textColorClass} truncate`}
+            className={`tirmo-wordmark ${sizeSpec.textClass} font-semibold tracking-tight leading-none ${textColorClass} shrink-0 whitespace-nowrap`}
           >
             {BRAND_NAME.toLowerCase()}
           </span>
@@ -140,6 +140,7 @@ export function SalonBookLogo({
 
   if (isInteractive) {
     const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey) return;
       event.preventDefault();
       onNavigateHome();
     };
@@ -150,7 +151,7 @@ export function SalonBookLogo({
         onClick={handleClick}
         aria-label={ariaLabel ?? tx("salon.mf747fd19ef")}
         aria-current={ariaCurrent}
-        className={`sb-logo-link inline-flex items-center ${sizeSpec.gapClass} min-w-0 cursor-pointer focus-visible:outline-none ${className}`.trim()}
+        className={`sb-logo-link inline-flex items-center ${sizeSpec.gapClass} min-w-0 cursor-pointer ${className}`.trim()}
       >
         {content}
       </a>

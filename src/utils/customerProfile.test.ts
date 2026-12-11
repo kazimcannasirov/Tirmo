@@ -117,6 +117,11 @@ test('getProfileInitials and formatProfileDateAz format cleanly', () => {
 });
 
 test('hash routing helpers map views symmetrically', () => {
+  const staffView = {name:'staffProfile',salonSlug:'aslan',staffId:'usta-2'} as const;
+  assert.deepEqual(parseHashToAppView(appViewToHash(staffView)),staffView);
+  const bookStaff = {name:'profile',salonSlug:'aslan',initialStaffId:'usta-2'} as const;
+  assert.deepEqual(parseHashToAppView(appViewToHash(bookStaff)),bookStaff);
+  assert.deepEqual(parseHashToAppView('#usta/%/a'),{name:'home'});
   assert.deepEqual(parseHashToAppView('#daxil-ol'), { name: 'login' });
   assert.deepEqual(parseHashToAppView('#salon/%'), { name: 'home' });
   assert.deepEqual(parseHashToAppView('#salon/%C6%8F'), { name: 'profile', salonSlug: 'Ə' });

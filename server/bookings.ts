@@ -1,3 +1,5 @@
+import { sendBookingTestEmail } from './bookingTestEmail';
+import {prepareCustomerPenalty} from './reputation';
 import { hasOwnerRole } from './ownerAuthorization';
 import { requireSalonAccess } from './subscriptions';
 import { addDaysToIsoDate, getBakuClock } from '../src/utils/availability';
@@ -101,7 +103,7 @@ export async function createBooking(db: BookingDatabase, uid: string, d: any, ma
 export async function updateBookingStatus(db: BookingDatabase, uid: string, d: any) {
   strictKeys(d, ['bookingId', 'status']);
   if (!validId(d.bookingId) || !['confirmed', 'completed', 'cancelled', 'no_show'].includes(d.status)) invalid();
-  await db.runTransaction(async tx => {
+  const confirmation = await db.runTransaction(async tx => {
     const snap = await tx.get('bookings', d.bookingId);
     if (!snap.exists) throw new ApiError('not-found', 'Randevu tapılmadı.', 404);
     const b = snap.data!;
@@ -122,9 +124,21 @@ export async function updateBookingStatus(db: BookingDatabase, uid: string, d: a
       for (const bucket of computeBucketRange(start, end).bucketIndices) refs.push(buildSlotLockId(String(b.salonId), String(b.staffId), String(b.appointmentDate), bucket));
     }
     const locks = await Promise.all(refs.map(ref => tx.get('slotLocks', ref)));
+    const applyPenalty = customer && d.status === 'cancelled'
+      ? await prepareCustomerPenalty(tx, uid, 0.2)
+      : null;
     tx.update('bookings', d.bookingId, { status: d.status, updatedAt: SERVER_TIME, notificationEvents:appendBookingEvent(b,d.status,uid) });
     locks.forEach((lock, i) => { if (lock.exists && lock.data!.bookingId === d.bookingId) tx.delete('slotLocks', refs[i]); });
+    applyPenalty?.();
+    if (d.status === 'confirmed') {
+      return {
+        bookingId: String(d.bookingId),
+        appointmentDate: String(b.appointmentDate),
+        appointmentTime: String(b.appointmentTime),
+      };
+    }
   });
+  if (confirmation) await sendBookingTestEmail(confirmation);
   return { success: true };
 }
 

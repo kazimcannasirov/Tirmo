@@ -145,10 +145,21 @@ export function parseHashToAppView(hash: string): AppView {
     return { name: 'customerProfile' };
   }
   if (normalized === '#haqqimizda') return { name: 'about' };
+  if (normalized.startsWith('#usta/')) {
+    const match = /^#usta\/([^/]+)\/([^/]+)$/.exec(normalized);
+    if (match) {
+      try {
+        return {name:'staffProfile',salonSlug:decodeURIComponent(match[1]),staffId:decodeURIComponent(match[2])};
+      } catch (error) {
+        if (!(error instanceof URIError)) throw error;
+      }
+    }
+  }
   if (normalized.startsWith('#salon/')) {
     try {
-      const slug = decodeURIComponent(normalized.slice('#salon/'.length)).trim();
-      if (slug.length > 0) return { name: 'profile', salonSlug: slug };
+      const [, pathname, staff] = /^#salon\/([^?]*)(?:\?usta=(.*))?$/.exec(normalized) ?? [];
+      const slug = decodeURIComponent(pathname ?? normalized.slice('#salon/'.length)).trim();
+      if (slug.length > 0) return {name:'profile',salonSlug:slug,...(staff?{initialStaffId:decodeURIComponent(staff)}:{})};
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
     }
@@ -164,8 +175,10 @@ export function appViewToHash(view: AppView): string {
       return '#favorilerim';
     case 'directory':
       return '#salonlar';
+    case 'staffProfile':
+      return `#usta/${encodeURIComponent(view.salonSlug)}/${encodeURIComponent(view.staffId)}`;
     case 'profile':
-      return `#salon/${encodeURIComponent(view.salonSlug)}`;
+      return `#salon/${encodeURIComponent(view.salonSlug)}${view.initialStaffId?`?usta=${encodeURIComponent(view.initialStaffId)}`:''}`;
     case 'registerSalon':
       return '#salon-qeydiyyati';
     case 'ownerWelcome':
@@ -187,4 +200,11 @@ export function appViewToHash(view: AppView): string {
     case 'uiKit':
       return '#ui-kit';
   }
+}
+
+
+export function parseCustomerAge(value: string): number | undefined {
+  if (!/^\d+$/.test(value.trim())) return undefined;
+  const age = Number(value);
+  return Number.isSafeInteger(age) && age >= 0 ? age : undefined;
 }
