@@ -46,7 +46,7 @@ export function OwnerDashboardPage({onNavigate}:{onNavigate:(view:AppView)=>void
  useModalScrollLock(Boolean(managerOpen||manualOpen));
  const [updating,setUpdating]=useState<string|null>(null),[actionError,setActionError]=useState<string|null>(null);
  const sidebar=useRef<HTMLElement>(null),sideButton=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null);
- useEffect(()=>{if(authReady&&!profileLoading&&!profileError&&!allowed)onNavigate({name:'home'});},[authReady,profileLoading,profileError,allowed,onNavigate]);
+ useEffect(()=>{if(authReady&&!profileLoading&&!profileError&&!allowed)onNavigate({name:user?'home':'login'});},[authReady,profileLoading,profileError,allowed,user,onNavigate]);
  useEffect(()=>{if(!uid){setState({uid:'',rows:[],loading:false,error:null});return;}let live=true;setState({uid,rows:[],loading:true,error:null});
   const unsubscribe=subscribeToOwnerBookings(uid,rows=>{if(live)setState({uid,rows,loading:false,error:null});},()=>{if(live)setState({uid,rows:[],loading:false,error:tx('ownerPanel.loadError')});});
   return()=>{live=false;unsubscribe();};

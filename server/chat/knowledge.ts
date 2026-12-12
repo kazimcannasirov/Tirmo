@@ -9,10 +9,11 @@ export function normalizeChatText(value:string) {
 }
 export function chatLanguage(value:string):ChatLanguage {
   if (/[а-яё]/i.test(value)) return 'ru';
-  if (/merhaba|nasıl|nasil|randevu al|ödeme|odeme|iptal|yardım|yardim|kayıt|kayit/i.test(value)) return 'tr';
   const n=normalizeChatText(value);
+  // Azerbaijani markers come first: "randevu ala bilərəm" is Azerbaijani, not Turkish.
   if (/[əıüşçöğƏİÜŞÇÖĞ]/.test(value)) return 'az';
-  if (/\b(salam|nece|randevu|qiymet|komek|isteyirem|salonumu|deyisim|legv)\b/.test(n)) return 'az';
+  if (/\b(merhaba|selam|nasil|nasilsin|randevu almak|randevu alabilir|odeme|iptal|yardim|kayit|fiyat|abonelik|salon ekle|kac para)\b/.test(n)) return 'tr';
+  if (/\b(salam|nece|randevu|qiymet|komek|isteyirem|salonumu|deyisim|legv|abune|odenis|saqird|xeber)\b/.test(n)) return 'az';
   return /\b(hello|hi|how|book|booking|appointment|cancel|reschedule|payment|price|help|where|register|login|english|support|what|which|can|please|thanks|thank|my|the)\b/.test(n)?'en':'az';
 }
 const planPrices=(decimal:string)=>Object.entries(OWNER_PLANS).map(([id,amount])=>`Salonum ${id==='lite'?'Lite':'Pro'} — ${amount.toFixed(2).replace('.',decimal)} AZN`).join(', ');

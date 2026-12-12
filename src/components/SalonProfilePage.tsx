@@ -43,6 +43,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useFirebase } from '../context/FirebaseContext';
+import { fetchSalonBookingStatus } from '../services/bookingApi';
 import {
   addSalonReviewInFirestore,
   createBookingInFirestore,
@@ -216,6 +217,8 @@ export function SalonProfilePage({
     BookingInputValidationResult['errors']
   >({});
   const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
+  // null = unknown / not checked yet; false = salon cannot take new online bookings
+  const [acceptingBookings, setAcceptingBookings] = useState<boolean | null>(null);
   const [bookingSubmitError, setBookingSubmitError] = useState<string | null>(
     null
   );
@@ -232,6 +235,22 @@ export function SalonProfilePage({
       setCustomerPhone(profilePhone);
     }
   }, [customerProfile, user]);
+
+  // Tell the customer up front when the salon cannot accept new online bookings.
+  useEffect(() => {
+    if (!isApprovedReal) {
+      setAcceptingBookings(null);
+      return;
+    }
+    let live = true;
+    setAcceptingBookings(null);
+    void fetchSalonBookingStatus(salon.id).then(value => {
+      if (live) setAcceptingBookings(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, [isApprovedReal, salon.id]);
 
   const candidateLockStaff = useMemo(() => {
     if (selectedStaffId) {
@@ -470,6 +489,11 @@ export function SalonProfilePage({
       return;
     }
 
+    if (acceptingBookings === false) {
+      setBookingSubmitError(tx("salon.m7c3b9d21a5"));
+      return;
+    }
+
     if (!user) {
       setBookingSubmitError(
         tx("salon.m2acc9f3462")
@@ -588,7 +612,7 @@ export function SalonProfilePage({
           {isApprovedReal&&selectedServices.length>0&&!bookingsLoading&&!bookingsError&&
             <BookingWaitlist key={user?.uid??'guest'} uid={user?.uid} selection={{salonId:salon.id,dateIso:selectedDateIso}} onNavigate={onNavigate}/>}
           </div></div>
-  <aside tabIndex={-1} id="randevu-formasi" className="sk-white-panel sk-booking-summary"><h2>{tx('sketch.bookingDetails')}</h2><ul className="sk-summary-services">{selectedServices.map(service=><li key={service.id}><span>{service.name}<small>{formatDurationAz(service.durationMinutes)}</small></span><Button variant="ghost" iconOnly iconLeft={Trash2} aria-label={tx('salon.m6d8caa4ce0',{v0:service.name})} onClick={()=>handleToggleService(service.id)}/></li>)}</ul>{bookingFieldErrors.services&&<p className="sk-alert" role="alert">{bookingFieldErrors.services}</p>}<dl className="sk-booking-facts"><div><dt>{tx('sketch.specialist')}</dt><dd>{selectedStaff?.fullName??tx('salon.m7e250a0a9c')}</dd></div><div><dt>{tx('sketch.date')}</dt><dd>{selectedDateFormatted.longLabel}</dd></div><div><dt>{tx('sketch.time')}</dt><dd>{selectedSlot?selectedSlot.startTime+'–'+selectedSlot.endTime:'—'}</dd></div></dl>{bookingFieldErrors.dateTime&&<p className="sk-alert" role="alert">{bookingFieldErrors.dateTime}</p>}                <form
+  <aside tabIndex={-1} id="randevu-formasi" className="sk-white-panel sk-booking-summary"><h2>{tx('sketch.bookingDetails')}</h2>{acceptingBookings === false && <p role="alert" className="sk-alert">{tx('salon.m7c3b9d21a5')}</p>}<ul className="sk-summary-services">{selectedServices.map(service=><li key={service.id}><span>{service.name}<small>{formatDurationAz(service.durationMinutes)}</small></span><Button variant="ghost" iconOnly iconLeft={Trash2} aria-label={tx('salon.m6d8caa4ce0',{v0:service.name})} onClick={()=>handleToggleService(service.id)}/></li>)}</ul>{bookingFieldErrors.services&&<p className="sk-alert" role="alert">{bookingFieldErrors.services}</p>}<dl className="sk-booking-facts"><div><dt>{tx('sketch.specialist')}</dt><dd>{selectedStaff?.fullName??tx('salon.m7e250a0a9c')}</dd></div><div><dt>{tx('sketch.date')}</dt><dd>{selectedDateFormatted.longLabel}</dd></div><div><dt>{tx('sketch.time')}</dt><dd>{selectedSlot?selectedSlot.startTime+'–'+selectedSlot.endTime:'—'}</dd></div></dl>{bookingFieldErrors.dateTime&&<p className="sk-alert" role="alert">{bookingFieldErrors.dateTime}</p>}                <form
                   onSubmit={handleConfirmBooking}
                   noValidate
                   className="sk-confirm-form"
@@ -783,6 +807,7 @@ export function SalonProfilePage({
                     type="submit"
                     disabled={
                       !isApprovedReal ||
+                      acceptingBookings === false ||
                       !user ||
                       isBookingSubmitting ||
                       selectedServices.length === 0 ||

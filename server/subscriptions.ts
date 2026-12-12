@@ -28,6 +28,17 @@ async function trialData(tx:BookingTransaction,salonId:string,s:any,current:any)
  if(used.some(v=>v.exists))throw new ApiError('already-exists','Bu telefon və ya ünvan üzrə sınaq artıq istifadə olunub. Müraciəti yoxlayın; təkrar sınaqsız təsdiq və ya ödənişlə aktivləşdirmə mümkündür.',409);
  const now=Date.now();return {data:{...(current??blank(salonId,s)),ownerUid:s.ownerUid,...(isOwnerPlan(s.requestedPlan)?{trialPlan:s.requestedPlan}:{}),trialStartedAtIso:new Date(now).toISOString(),trialEndsAtIso:new Date(now+TRIAL_DAYS*86400000).toISOString()},identities:keys};
 }
+export async function salonBookingStatus(db:BookingDatabase,d:any){
+ validate(d,['salonId']);
+ return db.runTransaction(async tx=>{
+  const s=await tx.get('salons',d.salonId);if(!s.exists)throw new ApiError('not-found','Salon tapılmadı.',404);
+  const record=await tx.get('salonSubscriptions',d.salonId);
+  // Public answer only: whether the salon can take a new online booking right now.
+  const accepting=s.data!.approvalStatus==='approved'&&record.exists&&record.data?.salonId===d.salonId&&
+   subscriptionState(record.data as unknown as SalonSubscription).accessUntil>Date.now();
+  return {accepting};
+ });
+}
 export async function salonAccessInfo(db:BookingDatabase,uid:string,d:any){
  validate(d,['salonId']);return db.runTransaction(async tx=>{
  const s=await tx.get('salons',d.salonId);if(!s.exists)throw new ApiError('not-found','Salon tapılmadı.',404);
