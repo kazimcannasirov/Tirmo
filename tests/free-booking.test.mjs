@@ -714,9 +714,9 @@ test('public catalog availability returns the earliest bookable time without boo
  assert.equal((await request('tomorrow',Array.from({length:9},(_,i)=>'salon-'+i))).status,400);
  const initial=await request('tomorrow',[id,pending,expired]);
  assert.equal(initial.status,200,JSON.stringify(initial));
- assert.deepEqual(initial.data.slots,[{salonId:id,time:'09:00',serviceName:'Saç kəsimi'}]);
+ assert.deepEqual(initial.data.slots,[{salonId:id,time:'09:00',serviceId:'srv',serviceName:'Saç kəsimi'}]);
  const booked=await success(input({salonId:id,appointmentDate:initial.data.dateIso,appointmentTime:'09:00'}));
- assert.deepEqual((await request('tomorrow',[id])).data.slots,[{salonId:id,time:'10:00',serviceName:'Saç kəsimi'}]);
+ assert.deepEqual((await request('tomorrow',[id])).data.slots,[{salonId:id,time:'10:00',serviceId:'srv',serviceName:'Saç kəsimi'}]);
  assert.equal((await call('updateBookingStatus',{bookingId:booked.id,status:'cancelled'},users.owner)).status,200);
  assert.equal((await request('tomorrow',[id])).data.slots[0].time,'09:00');
 });
@@ -741,7 +741,7 @@ test('waitlist tracks a cancellation only for its signed-in watcher and verifies
  assert.equal((await call('updateBookingStatus',{bookingId:original.id,status:'cancelled'},users.owner)).status,200);
  const released=await waiting('list');
  assert.equal(released.status,200,JSON.stringify(released));
- assert.deepEqual(released.result,[{salonId,dateIso:date,slug:salonId,salonName:'Test salon',time:'09:00',serviceName:'Saç kəsimi'}]);
+ assert.deepEqual(released.result,[{salonId,dateIso:date,slug:salonId,salonName:'Test salon',time:'09:00',serviceId:'srv',serviceName:'Saç kəsimi'}]);
  assert.equal((await waiting('join',users.other)).result[0].time,null);
  await success(input({salonId,appointmentTime:'09:00'}),users.other);
  assert.equal((await waiting('list')).result[0].time,null);

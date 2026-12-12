@@ -500,7 +500,8 @@ html[lang] .sb-app-shell .tirmo-category-more,
   font-weight: 600;
 }
 
-.tirmo-discovery-card p.tirmo-card-next-slot {
+.tirmo-discovery-card .tirmo-card-next-slot {
+  font-size: .875rem;
   display: flex;
   align-items: center;
   gap: .5rem;

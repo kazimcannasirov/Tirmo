@@ -16,7 +16,7 @@ import {salonCategoryLabel} from '../utils/salonCategories';
 import {appViewToHash} from '../utils/customerProfile';
 import {localizeDemoSalon} from '../data/demoTranslations';
 import type {Salon} from '../types/salon';
-interface NextSlot{day:'today'|'tomorrow';time:string;serviceName:string}
+interface NextSlot{day:'today'|'tomorrow';time:string;serviceName:string;serviceId?:string;dateIso:string}
 interface Props{nextSlot?:NextSlot;salon:Salon;index?:number;staticView?:boolean;showServices?:boolean;discoveryCard?:boolean;onOpenSalon:(slug:string)=>void;}
 
 function DiscoveryCard({salon,onOpenSalon,nextSlot}:Pick<Props,'salon'|'onOpenSalon'|'nextSlot'>) {
@@ -33,6 +33,12 @@ function DiscoveryCard({salon,onOpenSalon,nextSlot}:Pick<Props,'salon'|'onOpenSa
  const {photos,ready}=useSalonPhotos(salon.id,true,nearViewport);
  const photo=photos.cover || [1,2,3,4].map(index=>photos['gallery-'+index]).find(Boolean);
  const service=salon.services.find(item=>item.isActive!==false);
+ const nextSlotHref=nextSlot?.serviceId&&nextSlot.dateIso?appViewToHash({
+  name:'profile',salonSlug:salon.slug,initialServiceId:nextSlot.serviceId,initialDateIso:nextSlot.dateIso,
+ }):null;
+ const nextSlotContent=nextSlot&&<><Clock size={15} aria-hidden="true"/>
+  <span><strong>{tx('nextAvailability.'+nextSlot.day)} {formatClock(nextSlot.time)}</strong>{nextSlot.serviceName&&<> · {nextSlot.serviceName}</>}</span>
+ </>;
  return <article ref={card} className="tirmo-discovery-card">
   {photo&&<div className="tirmo-discovery-photo"><ImageWithFallback src={photo} alt={salon.name} width={960} height={720} loading="lazy" className="sk-cover-image"/><div className="tirmo-photo-favorite"><SalonFavoriteButton salonId={salon.id} salonName={salon.name}/></div></div>}
   <div className="tirmo-discovery-card-body">
@@ -51,9 +57,8 @@ function DiscoveryCard({salon,onOpenSalon,nextSlot}:Pick<Props,'salon'|'onOpenSa
     {salon.startingPriceAzn>0&&<strong>{tx('salon.cardStartingPrice',{price:formatPriceAzn(salon.startingPriceAzn)})}</strong>}
    </div>}
    {ready&&!photo&&<p className="tirmo-card-no-photo"><ImageOff size={15} aria-hidden="true"/>{tx('salonPhotoMissing')}</p>}
-   {nextSlot&&<p className="tirmo-card-next-slot"><Clock size={15} aria-hidden="true"/>
-    <span><strong>{tx('nextAvailability.'+nextSlot.day)} {formatClock(nextSlot.time)}</strong>{nextSlot.serviceName&&<> · {nextSlot.serviceName}</>}</span>
-   </p>}
+   {nextSlotHref?<a className="tirmo-card-next-slot" href={nextSlotHref}>{nextSlotContent}</a>
+     :nextSlotContent&&<p className="tirmo-card-next-slot">{nextSlotContent}</p>}
    <footer>{!photo&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<Button className="tirmo-card-view" variant="secondary" aria-label={tx('salon.mb4f2f1dcea',{v0:salon.name})} onClick={()=>onOpenSalon(salon.slug)}>{tx('discoveryRefresh.viewSalon')}</Button></footer>
   </div>
  </article>;

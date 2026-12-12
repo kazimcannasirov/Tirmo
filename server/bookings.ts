@@ -355,7 +355,7 @@ export async function nextAvailableTime(tx:BookingTransaction,salonId:string,dat
           setDoc:()=>{},createTimestamp:()=>SERVER_TIME,
         },{bookingId:'availability-preview',salonId,customerUid:'availability-preview',customerName:'',customerPhone:'',
           requestedStaffId:null,serviceIds:[service.id],appointmentDate:dateIso,appointmentTime:time,note:'',nowClock:clock});
-        return {salonId,time,serviceName:String(service.name??'')};
+        return {salonId,time,serviceId:service.id,serviceName:String(service.name??'')};
       } catch(error) {
         if(!(error instanceof BookingConflictError))throw error;
         if(['SLOT_ALREADY_BOOKED','INVALID_SCHEDULE','PAST_TIME'].includes(error.code))continue;

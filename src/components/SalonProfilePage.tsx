@@ -92,6 +92,7 @@ interface SalonProfilePageProps {
   salon: Salon;
   repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'>;
   initialDateIso?: string;
+  initialServiceId?: string;
   initialStaffId?: string;
   approvedSalons: Salon[];
   onSelectSalon: (slug: string) => void;
@@ -103,6 +104,7 @@ export function SalonProfilePage({
   salon,
   repeat,
   initialDateIso,
+  initialServiceId,
   initialStaffId,
   approvedSalons,
   onSelectSalon,
@@ -131,6 +133,7 @@ export function SalonProfilePage({
   const {photos: salonPhotos,ready:photosReady} = useSalonPhotos(salon.id,true,!salon.isDemo);
   const [galleryIndex, setGalleryIndex] = useState<number|null>(null);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() => {
+    if (initialServiceId) return activeServices.some(service=>service.id===initialServiceId)?[initialServiceId]:[];
     if (repeat) return activeServices.filter(service=>repeat.serviceIds.includes(service.id)).map(service=>service.id);
     const service = initialStaffId
       ? activeServices.find(candidate=>getQualifiedStaffForServices(salon,[candidate]).some(staff=>staff.id===initialStaffId))
@@ -148,12 +151,12 @@ export function SalonProfilePage({
   );
 
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(
-    () => repeat ? qualifiedStaff.find(member=>member.id===repeat.staffId)?.id??null
+    () => initialServiceId ? null : repeat ? qualifiedStaff.find(member=>member.id===repeat.staffId)?.id??null
       : qualifiedStaff.find(member=>member.id===initialStaffId)?.id??qualifiedStaff[0]?.id??null
   );
 
   // Let the route reset finish before moving to the preselected specialist's calendar.
-  const [openStaffCalendar,setOpenStaffCalendar] = useState(Boolean(initialStaffId&&initialStaffId===selectedStaffId));
+  const [openStaffCalendar,setOpenStaffCalendar] = useState(Boolean(initialServiceId||initialStaffId&&initialStaffId===selectedStaffId));
   useEffect(()=>{
     if(!openStaffCalendar)return;
     let scrollFrame=0;

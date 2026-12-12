@@ -210,11 +210,12 @@ function SalonBookShell() {
 
         {currentView.name === 'profile' && activeSalon && (
           <SalonProfilePage
-            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso,currentView.initialStaffId])}
+            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso,currentView.initialStaffId,currentView.initialServiceId])}
             salon={activeSalon}
             repeat={currentView.repeat}
             initialDateIso={currentView.initialDateIso}
             initialStaffId={currentView.initialStaffId}
+            initialServiceId={currentView.initialServiceId}
             approvedSalons={publicSalons}
             onSelectSalon={handleOpenSalon}
             onBackToDirectory={() => handleNavigate({ name: 'directory' })}

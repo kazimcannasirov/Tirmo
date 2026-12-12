@@ -23,7 +23,7 @@ export function DirectoryPage({approvedSalons,approvedSalonsLoading,approvedSalo
  const [retry,setRetry]=useState(0);
  const [availability,setAvailability]=useState<{
   key:string;
-  slots:Map<string,{time:string;serviceName:string}>|null;
+  slots:Map<string,{time:string;serviceName:string;serviceId?:string;dateIso:string}>|null;
  }|null>(null);
  const ids=useMemo(()=>rows.map(salon=>salon.id),[rows]);
  const requestKey=JSON.stringify([day,ids,retry]);
@@ -35,7 +35,7 @@ export function DirectoryPage({approvedSalons,approvedSalonsLoading,approvedSalo
   async function load(){
    if(loading)return;
    loading=true;
-   const entries:Array<[string,{time:string;serviceName:string}]>=[];
+   const entries:Array<[string,{time:string;serviceName:string;serviceId?:string;dateIso:string}]>=[];
    try {
     for(let start=0;start<ids.length;start+=8){
      const response=await fetch('/api/catalog/availability',{
@@ -43,8 +43,8 @@ export function DirectoryPage({approvedSalons,approvedSalonsLoading,approvedSalo
       body:JSON.stringify({day,salonIds:ids.slice(start,start+8)}),signal:controller.signal,
      });
      if(!response.ok)throw Error('Availability unavailable');
-     const result=await response.json() as {slots:Array<{salonId:string;time:string;serviceName:string}>};
-     for(const slot of result.slots)entries.push([slot.salonId,slot]);
+     const result=await response.json() as {dateIso:string;slots:Array<{salonId:string;time:string;serviceName:string;serviceId?:string}>};
+     for(const slot of result.slots)entries.push([slot.salonId,{...slot,dateIso:result.dateIso}]);
     }
     if(!controller.signal.aborted)setAvailability({key:requestKey,slots:new Map(entries)});
    } catch {

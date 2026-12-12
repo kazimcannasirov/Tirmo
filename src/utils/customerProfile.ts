@@ -157,9 +157,16 @@ export function parseHashToAppView(hash: string): AppView {
   }
   if (normalized.startsWith('#salon/')) {
     try {
-      const [, pathname, staff] = /^#salon\/([^?]*)(?:\?usta=(.*))?$/.exec(normalized) ?? [];
-      const slug = decodeURIComponent(pathname ?? normalized.slice('#salon/'.length)).trim();
-      if (slug.length > 0) return {name:'profile',salonSlug:slug,...(staff?{initialStaffId:decodeURIComponent(staff)}:{})};
+      const [pathname, query] = normalized.slice('#salon/'.length).split('?', 2);
+      const slug = decodeURIComponent(pathname).trim();
+      const params = new URLSearchParams(query);
+      const staff = params.get('usta');
+      const service = params.get('xidmet');
+      const date = params.get('tarix');
+      if (slug) return {name:'profile',salonSlug:slug,
+        ...(staff?{initialStaffId:staff}:{}),
+        ...(service?{initialServiceId:service}:{}),
+        ...(date?{initialDateIso:date}:{})};
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
     }
@@ -177,8 +184,14 @@ export function appViewToHash(view: AppView): string {
       return '#salonlar';
     case 'staffProfile':
       return `#usta/${encodeURIComponent(view.salonSlug)}/${encodeURIComponent(view.staffId)}`;
-    case 'profile':
-      return `#salon/${encodeURIComponent(view.salonSlug)}${view.initialStaffId?`?usta=${encodeURIComponent(view.initialStaffId)}`:''}`;
+    case 'profile': {
+      const params = [
+        view.initialStaffId && `usta=${encodeURIComponent(view.initialStaffId)}`,
+        view.initialServiceId && `xidmet=${encodeURIComponent(view.initialServiceId)}`,
+        view.initialDateIso && view.initialServiceId && `tarix=${encodeURIComponent(view.initialDateIso)}`,
+      ].filter(Boolean).join('&');
+      return `#salon/${encodeURIComponent(view.salonSlug)}${params?`?${params}`:''}`;
+    }
     case 'registerSalon':
       return '#salon-qeydiyyati';
     case 'ownerWelcome':
