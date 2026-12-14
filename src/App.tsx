@@ -272,7 +272,7 @@ function SalonBookShell() {
         </PageLoadBoundary>
       </main>
 
-      <Footer showOwner={showOwner} onNavigate={handleNavigate} />
+      <Footer showOwner={showOwner} showExplore={currentView.name !== 'mySalons'} onNavigate={handleNavigate} />
       {customerWorkspace&&<CustomerNavigation currentView={currentView} onNavigate={handleNavigate} guest={!user}/>}
       <ChatWidgetLauncher showOwner={showOwner} currentView={currentView} onNavigate={handleNavigate} scope={user?.uid ?? 'guest'} />
     </div>

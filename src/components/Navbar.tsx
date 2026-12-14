@@ -3,7 +3,7 @@ import {memo,useEffect,useRef,useState,type ReactNode,type Ref} from 'react';
 import {createPortal} from 'react-dom';
 import {AnimatePresence,motion,useIsPresent} from 'motion/react';
 import {MOTION_EASE,MOTION_SMALL,MOTION_OFFSET} from '../config/motion';
-import {ArrowRight,ShieldCheck,Home,Search,CalendarDays,Store,UserRound,Info,ChevronDown,CircleHelp} from 'lucide-react';
+import {ArrowRight,ShieldCheck,Home,Search,CalendarDays,Store,UserRound,Info,ChevronDown,CircleHelp,Bookmark} from 'lucide-react';
 import {FOOTER_LINKS} from '../config/footerLinks';
 import {Button} from './ui/Button.jsx';
 import {LanguageSwitcher} from './LanguageSwitcher';
@@ -127,24 +127,18 @@ export const Navbar=memo(function Navbar({currentView,onNavigate,showOwner=false
  const navigate=(view:AppView)=>{setOpen(false);setPending(null);onNavigate(view);};
  const sectionLink=(id:string)=>{if(id==='featured-salons'){navigate({name:'directory'});return;}setOpen(false);setPending(id);if(currentView.name!=='about')onNavigate({name:'about'});};
  return <header data-scroll-owned="react" className={'sb-navhero'+(scrolled?' sb-nav-scrolled':'')}><div className="sb-container sb-navhero-row"><SalonBookLogo size="sm" className="sb-navhero-brand" onNavigateHome={()=>navigate({name:'home'})}/><div className="sb-navhero-links">{customerNavigation?<CustomerNavigation mobileOnly={false} currentView={currentView} onNavigate={navigate}/>:<nav className="sb-public-desktop-nav" aria-label={tx('nav.m717b9aad81')}><MegaNavigation showOwner={showOwner||!user} active={['directory','profile'].includes(currentView.name)?'featured-salons':active} onNavigate={navigate} onSection={sectionLink}/></nav>}</div><div className="sb-navhero-actions"><LanguageSwitcher/>{avatarUid&&authReady&&!profileLoading&&currentView.name!=='ownerDashboard'&&<BookingNotificationBell key={avatarUid+notificationScope} uid={avatarUid} scope={notificationScope}/>}{user?<Button variant="ghost" className="sb-account-profile-link" aria-label={authLabel} onClick={()=>navigate(authTarget)}><span className="sb-nav-avatar" aria-hidden="true">{avatar && avatar.uid===avatarUid?<img src={avatar.src} alt="" width={34} height={34}/>:<UserRound size={19}/>}</span></Button>:<span className="sb-desktop-login"><Button flip variant="secondary" onClick={()=>navigate({name:'login'})}>{tx('nav.m2e157a51ec')}</Button></span>}<Button variant="primary" iconRight={ArrowRight} className="sb-navhero-book" onClick={()=>navigate({name:'directory'})}>{tx('nav.mf08cd23e06')}</Button>{admin&&<Button variant="ghost" iconOnly iconLeft={ShieldCheck} aria-label={tx('nav.mfccea7edda')} onClick={()=>navigate({name:'admin'})}/>}<Button ref={menuRef} variant="ghost" iconOnly className="sb-navhero-toggle" aria-label={open?tx('nav.mb34dcf6d0e'):tx('nav.m15822b4448')} aria-expanded={open} aria-controls="navhero-menu" onClick={()=>setOpen(v=>!v)}><span className={open?'sb-hamburger is-open':'sb-hamburger'} aria-hidden="true"><i/><i/><i/></span></Button></div></div>{menuHost&&createPortal(<AnimatePresence initial={false}>{open&&<motion.div key="nav-backdrop" className="sb-navhero-backdrop" aria-hidden="true" data-lenis-prevent initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:MOTION_SMALL,ease:MOTION_EASE}}/>}{open&&<NavigationPanel key="nav-panel" panelRef={panelRef} reduced={reduced} label={tx('nav.md49ac620f7')}>
- <div className="sb-restored-menu-heading"><SalonBookLogo variant="full" tone="dark" size="sm" loading="eager" onNavigateHome={()=>navigate({name:'home'})}/><span>{tx('nav.mda3241b7f1')}</span></div>
- <div onClick={event=>{if(event.target instanceof Element&&event.target.closest('button[lang]')){setOpen(false);menuRef.current?.focus();}}}><LanguageSwitcher variant="row"/></div>
  <div className="sb-restored-menu-pages">
  <Button variant="ghost" iconLeft={Home} aria-current={currentView.name==='home'?'page':undefined} onClick={()=>navigate({name:'home'})}>{tx('nav.m611a0409e7')}</Button>
  <Button variant="ghost" iconLeft={Search} aria-current={currentView.name==='directory'||currentView.name==='profile'?'page':undefined} onClick={()=>navigate({name:'directory'})}>{tx('nav.m89034ad216')}</Button>
- <Button variant="ghost" aria-current={currentView.name==='favorites'?'page':undefined} onClick={()=>navigate({name:'favorites'})}>{tx('salonBrowse.favorites')}</Button>
+ <Button variant="ghost" iconLeft={Bookmark} aria-current={currentView.name==='favorites'?'page':undefined} onClick={()=>navigate({name:'favorites'})}>{tx('salonBrowse.favorites')}</Button>
  <Button variant="ghost" iconLeft={CalendarDays} onClick={()=>navigate({name:'customerProfile',tab:'bookings'})}>{tx('account.mfe1e63ffb9')}</Button>
  {showOwner&&<Button variant="ghost" iconLeft={Store} aria-current={currentView.name==='mySalons'?'page':undefined} onClick={()=>navigate({name:'mySalons'})}>{tx('nav.mf5a3917218')}</Button>}
  <Button variant="ghost" iconLeft={UserRound} aria-current={['customerProfile','account','login'].includes(currentView.name)?'page':undefined} onClick={()=>navigate(authTarget)}><span>{authLabel}</span>{roleBadge()}</Button>
- <Button variant="ghost" iconLeft={Info} aria-current={currentView.name==='about'?'page':undefined} onClick={()=>navigate({name:'about'})}>{tx('nav.m4b63cc5b24')}</Button>
  </div>
- <SiteThemeButton/>
  <MegaNavigation showOwner={showOwner||!user} mobile onNavigate={navigate} onSection={sectionLink}/>
  <div className="sb-navhero-menu-extra">
  {canOpenOwnerPanel&&<Button variant="secondary" onClick={()=>navigate({name:'ownerDashboard'})}>{tx('ownerPanel.title')}</Button>}
- {admin&&<Button variant="secondary" iconLeft={ShieldCheck} aria-current={currentView.name==='admin'?'page':undefined} onClick={()=>navigate({name:'admin'})}>{tx('nav.mfccea7edda')}</Button>}
  {showOwner&&<Button variant="secondary" onClick={()=>navigate({name:'registerSalon'})}>{tx('nav.m776d1595ef')}</Button>}
- <Button variant="primary" iconRight={ArrowRight} onClick={()=>navigate({name:'directory'})}>{tx('nav.mf08cd23e06')}</Button>
  <Button as="a" variant="ghost" className="tirmo-menu-whatsapp" href={FOOTER_LINKS.whatsapp}
   target="_blank" rel="noopener noreferrer" onClick={()=>{setOpen(false);menuRef.current?.focus();}}>
   <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -152,6 +146,11 @@ export const Navbar=memo(function Navbar({currentView,onNavigate,showOwner=false
   </svg>
   {tx('whatsappContact')}
  </Button>
+ </div>
+ <div className="sb-compact-menu-footer">
+  <Button variant="ghost" iconLeft={Info} aria-current={currentView.name==='about'?'page':undefined} onClick={()=>navigate({name:'about'})}>{tx('nav.m4b63cc5b24')}</Button>
+  {admin&&<Button variant="ghost" iconLeft={ShieldCheck} aria-current={currentView.name==='admin'?'page':undefined} onClick={()=>navigate({name:'admin'})}>{tx('nav.mfccea7edda')}</Button>}
+  <SiteThemeButton/>
  </div></NavigationPanel>}</AnimatePresence>,menuHost)}</header>;
 });
 import {subscribeProfilePhoto} from '../services/profilePhotoService';
