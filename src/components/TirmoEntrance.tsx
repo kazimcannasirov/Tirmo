@@ -5,13 +5,6 @@ import {tx} from '../i18n/core';
 import {useMotionPreference} from '../hooks/useMotionPreference';
 import '../styles/tirmo-entrance.css';
 
-const welcomeSessionKey = 'tirmo.welcome.completed';
-
-export function shouldShowTirmoEntrance() {
-  try { return !sessionStorage.getItem(welcomeSessionKey); }
-  catch { return true; }
-}
-
 export function TirmoEntrance({name, onDismiss, onBrowse, onLogin}: {
   name?: string;
   onDismiss: () => void;
@@ -27,7 +20,6 @@ export function TirmoEntrance({name, onDismiss, onBrowse, onLogin}: {
     const dialog = dialogRef.current;
     if (!dialog) return;
     dialog.showModal();
-    try { sessionStorage.setItem(welcomeSessionKey, '1'); } catch { /* Storage is optional. */ }
     return () => dialog.close();
   }, []);
 

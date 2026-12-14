@@ -1,4 +1,4 @@
-import {shouldShowTirmoEntrance, TirmoEntrance} from './components/TirmoEntrance';
+import {TirmoEntrance} from './components/TirmoEntrance';
 import {OwnerWelcomePage} from './components/OwnerWelcomePage';
 import {FavoriteSalonsPage} from './components/FavoriteSalonsPage';
 import {Button} from './components/ui/Button.jsx';
@@ -58,9 +58,7 @@ function SalonBookShell() {
       ? parseHashToAppView(window.location.hash)
       : { name: 'home' }
   );
-  const [entrancePending, setEntrancePending] = useState(() =>
-    currentView.name === 'home' && shouldShowTirmoEntrance()
-  );
+  const [entrancePending, setEntrancePending] = useState(() => currentView.name === 'home');
   const showEntrance = entrancePending && currentView.name === 'home';
   const [navigationEpoch, setNavigationEpoch] = useState(0);
   const [filters, setFilters] = useState<SalonFilterState>(DEFAULT_FILTERS);
