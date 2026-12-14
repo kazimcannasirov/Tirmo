@@ -11,10 +11,21 @@ import {
   findStaffShiftsOutsideSalonHours,
   getPublicActiveServices,
   getPublicActiveStaff,
+  normalizeStaffWeeklySchedule,
   summarizeStaffScheduleAz,
   validateSalonSchedulingDraft,
   validateStaffMember,
 } from './salonScheduling';
+
+test('older schedules without break times use defaults without breaking the public catalogue', () => {
+  const [monday] = createDefaultStaffWeeklySchedule(DEFAULT_WORKING_HOURS);
+  Reflect.deleteProperty(monday, 'breakStart');
+  Reflect.deleteProperty(monday, 'breakEnd');
+  const [normalized] = normalizeStaffWeeklySchedule([monday]);
+  assert.equal(normalized.startTime, monday.startTime);
+  assert.equal(normalized.breakStart, '13:00');
+  assert.equal(normalized.breakEnd, '14:00');
+});
 
 test('validateStaffMember checks names, working hours ordering, break boundaries, and active work days', () => {
   const validStaff = createEmptyStaffMember('salon-1', DEFAULT_WORKING_HOURS, '01');

@@ -185,6 +185,13 @@ export async function fetchApprovedSalons(): Promise<Salon[]> {
   }
 }
 
+export function subscribeToPublicSalon(salonId:string,onData:(salon:Salon)=>void):Unsubscribe {
+  return onSnapshot(doc(db,'salons',salonId),snapshot=>{
+    const data=snapshot.data();
+    if(data?.approvalStatus==='approved'&&data.isDemo!==true)onData(mapFirestoreDocToSalon(data,snapshot.id));
+  },()=>{/* Keep the last public snapshot until the next visit. */});
+}
+
 /**
  * Real-time subscription to salons owned by the authenticated user.
  * Matches firestore.rules: allow list if resource.data.ownerUid == request.auth.uid

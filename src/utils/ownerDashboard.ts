@@ -30,7 +30,8 @@ export function ownerDashboardSummary(bookings:BookingRecord[],today:string){
  const monthStart=today.slice(0,7)+'-01';
  const clients=businessCustomers(bookings);
  const newCustomers=clients.filter(c=>{const first=c.bookings.filter(b=>b.status==='completed').map(b=>b.appointmentDate).sort()[0];return first&&first>=monthStart&&first<=today;}).length;
- return{todayCount:bookings.filter(b=>b.appointmentDate===today).length,monthRevenue:completedFinance(bookings,monthStart,today),newCustomers};
+ const todayBookings=bookings.filter(b=>b.appointmentDate===today);
+ return{todayCount:todayBookings.length,todayPendingCount:todayBookings.filter(b=>b.status==='pending').length,monthRevenue:completedFinance(bookings,monthStart,today),newCustomers};
 }
 
 export function validOwnerWorkingHours(days:WorkingHoursDay[]){

@@ -6,6 +6,8 @@ import { addDaysToIsoDate, getBakuClock } from '../src/utils/availability';
 import { canMarkBookingNoShow } from '../src/utils/bookingNoShow';
 import { appendBookingEvent, createBookingEvent } from './bookingEvents';
 import { cancellationNoticeHours, customerChangeAllowed } from '../src/utils/cancellationPolicy';
+import {staffTimeOffOverlaps,validTimeOffDate,validateStaffTimeOff} from '../src/utils/staffTimeOff';
+import type {StaffMember,StaffTimeOff} from '../src/types/salon';
 import type { BookingDatabase, BookingTransaction } from './firestoreClient';
 import { ApiError, SERVER_TIME } from './firebaseRest';
 import { executeAtomicBookingTransaction, BookingConflictError, buildSlotLockId, computeBucketRange } from '../src/utils/bookingEngine';
@@ -30,6 +32,47 @@ function bookingInterval(b: Record<string, unknown>) {
     throw new ApiError('failed-precondition', 'Mövcud randevunun usta və saat məlumatları yoxlanmalıdır.');
   }
   return { start, end };
+}
+
+export async function blockStaffTime(db:BookingDatabase,uid:string,input:unknown) {
+  strictKeys(input,['salonId','staffId','requestId','date','startTime','endTime']);
+  const {salonId,staffId,requestId,date,startTime,endTime}=input as Record<string,unknown>;
+  const clock=getBakuClock();
+  if(!validId(salonId)||!validId(staffId)||!validId(requestId)||!validTimeOffDate(date)||
+     date<clock.dateIso||date>addDaysToIsoDate(clock.dateIso,365)||
+     typeof startTime!=='string'||typeof endTime!=='string')invalid();
+  const entry:StaffTimeOff={id:'block-'+requestId,date,startTime,endTime,allDay:false};
+  if(validateStaffTimeOff([entry]))invalid();
+  const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));
+  const start=minutes(startTime),end=minutes(endTime);
+  return db.runTransaction(async tx=>{
+    const salon=await tx.get('salons',salonId);
+    if(!salon.exists||salon.data?.ownerUid!==uid||salon.data.approvalStatus!=='approved'||
+       salon.data.isDemo===true||!(await hasOwnerRole(tx,uid)))throw new ApiError('permission-denied','owner-block-forbidden',403);
+    if(!Array.isArray(salon.data.staff))invalid();
+    const staff=salon.data.staff as StaffMember[];
+    const member=staff.find(person=>person.id===staffId&&person.isActive!==false);
+    if(!member||validateStaffTimeOff(member.timeOff))invalid();
+    const previous=member.timeOff?.find(item=>item.id===entry.id);
+    if(previous){
+      if(previous.date===date&&previous.startTime===startTime&&previous.endTime===endTime&&!previous.allDay)return {id:entry.id};
+      throw new ApiError('already-exists','owner-block-conflict',409);
+    }
+    if(date===clock.dateIso&&start<clock.minutesFromMidnight)invalid();
+    const timeOff=[...(member.timeOff??[]),entry];
+    if(validateStaffTimeOff(timeOff))invalid();
+    await tx.lockDay(salonId,date);
+    const bookings=await tx.queryBookings(salonId,date);
+    const overlaps=bookings.some(booking=>{
+      if(booking.status==='cancelled'||(booking.staffId!==staffId&&booking.staffId!=='any'))return false;
+      if(booking.staffId==='any')return true;
+      const interval=bookingInterval(booking);
+      return start<interval.end&&interval.start<end;
+    });
+    if(overlaps||staffTimeOffOverlaps(member,date,start,end))throw new ApiError('failed-precondition','owner-block-conflict',409);
+    tx.update('salons',salonId,{staff:staff.map(person=>person.id===staffId?{...person,timeOff}:person),updatedAt:SERVER_TIME});
+    return {id:entry.id};
+  });
 }
 
 export async function createBooking(db: BookingDatabase, uid: string, d: any, manual = false) {

@@ -3,12 +3,13 @@ import {memo,useEffect,useRef,useState,type ReactNode,type Ref} from 'react';
 import {createPortal} from 'react-dom';
 import {AnimatePresence,motion,useIsPresent} from 'motion/react';
 import {MOTION_EASE,MOTION_SMALL,MOTION_OFFSET} from '../config/motion';
-import {ArrowRight,ShieldCheck,Home,Search,CalendarDays,Store,UserRound,Info,ChevronDown,Scissors} from 'lucide-react';
+import {ArrowRight,ShieldCheck,Home,Search,CalendarDays,Store,UserRound,Info,ChevronDown,CircleHelp} from 'lucide-react';
 import {FOOTER_LINKS} from '../config/footerLinks';
 import {Button} from './ui/Button.jsx';
 import {LanguageSwitcher} from './LanguageSwitcher';
 import {SalonBookLogo} from './SalonBookLogo';
 import {CustomerNavigation} from './CustomerNavigation';
+import {BookingNotificationBell} from './BookingNotificationBell';
 import {useFirebase} from '../context/FirebaseContext';
 import {canShowAdminNavButton} from '../utils/adminDashboard';
 import {useSiteLanguage} from '../i18n/react';
@@ -17,6 +18,7 @@ import {useModalScrollLock} from '../hooks/useModalScrollLock';
 import {useMotionPreference} from '../hooks/useMotionPreference';
 import {scrollPageTo} from '../utils/scrollController';
 import type {AppView} from '../types/salon';
+import {SALON_CATEGORY_ICONS} from './SalonCategoryIcons';
 import {SALON_CATEGORY_OPTIONS} from '../utils/salonCategories';
 const sections=[{id:'featured-salons',key:'navHero.salons'},{id:'how-it-works',key:'navHero.how'},{id:'salon-owners',key:'navHero.owners'},{id:'faq',key:'navHero.faq'}];
 
@@ -40,15 +42,16 @@ function MegaNavigation({mobile=false,showOwner=false,active,onNavigate,onSectio
  const groups=[
   {id:'salons',label:tx('navHero.salons'),active:['featured-salons'],content:<>
    <Button variant="ghost" iconLeft={Search} onClick={()=>action(()=>onNavigate({name:'directory'}))}>{tx('sketch.showSalons')}</Button>
-   {SALON_CATEGORY_OPTIONS.map(category=><Button key={category.value} variant="ghost" iconLeft={Scissors} onClick={()=>action(()=>onNavigate({name:'directory',initialCategory:category.value}))}>{category.label}</Button>)}
+   {SALON_CATEGORY_OPTIONS.map(category=><Button key={category.value} variant="ghost" iconLeft={SALON_CATEGORY_ICONS[category.value]} onClick={()=>action(()=>onNavigate({name:'directory',initialCategory:category.value}))}>{category.label}</Button>)}
   </>},
   {id:'owners',label:tx('navHero.owners'),active:['salon-owners'],content:<>
    <Button variant="ghost" iconLeft={Info} onClick={()=>action(()=>onSection('salon-owners'))}>{tx('navHero.owners')}</Button>
    <Button variant="ghost" iconLeft={Store} onClick={()=>action(()=>onNavigate({name:'registerSalon'}))}>{tx('nav.m776d1595ef')}</Button>
+   <Button variant="ghost" iconLeft={UserRound} onClick={()=>action(()=>onNavigate({name:'ownerDashboard'}))}>{tx('bookingExperience.ownerSignIn')}</Button>
   </>},
   {id:'faq',label:tx('navHero.faq'),active:['how-it-works','faq'],content:<>
    <Button variant="ghost" iconLeft={Info} onClick={()=>action(()=>onSection('how-it-works'))}>{tx('navHero.how')}</Button>
-   <Button variant="ghost" iconLeft={Info} onClick={()=>action(()=>onSection('faq'))}>{tx('navHero.faq')}</Button>
+   <Button variant="ghost" iconLeft={CircleHelp} onClick={()=>action(()=>onSection('faq'))}>{tx('navHero.faq')}</Button>
   </>},
  ];
  return <div ref={root} className={`tirmo-mega-nav${mobile?' is-mobile':''}`} onBlur={event=>{
@@ -64,7 +67,7 @@ function MegaNavigation({mobile=false,showOwner=false,active,onNavigate,onSectio
  }}>
   {groups.filter(group=>showOwner||group.id!=='owners').map(group=><details key={group.id} onToggle={event=>{if(event.currentTarget.open)close(event.currentTarget);}}>
    <summary data-current={Boolean(active&&group.active.includes(active)) || undefined}>{group.label}<ChevronDown size={15} aria-hidden="true"/></summary>
-   <div className="tirmo-mega-panel">{group.content}</div>
+   <div className="tirmo-mega-panel" data-menu={group.id}>{group.content}</div>
   </details>)}
  </div>;
 }
@@ -91,6 +94,7 @@ export const Navbar=memo(function Navbar({currentView,onNavigate,showOwner=false
  const profileMatches=Boolean(user&&customerProfile?.uid===user.uid);
  const roleKey=!user||!authReady||adminCheckLoading?null:admin?'admin':!profileLoading&&!profileError&&profileMatches&&(customerProfile?.role==='salon_owner'||customerProfile?.role==='customer')?customerProfile.role:null;
  const canOpenOwnerPanel=Boolean(user&&authReady&&!profileLoading&&!profileError&&profileMatches&&customerProfile?.role==='salon_owner');
+ const notificationScope=canOpenOwnerPanel?'owner':'customer';
  const customerNavigation=Boolean(profileMatches&&!profileLoading&&!profileError&&customerProfile?.role==='customer'&&!admin);
  const roleBadge=()=>roleKey?<span className="sb-account-role-badge" data-account-role={roleKey}>{tx('accountRole.'+roleKey)}</span>:null;
  useEffect(()=>{setOpen(false);},[currentView.name]);
@@ -122,7 +126,7 @@ export const Navbar=memo(function Navbar({currentView,onNavigate,showOwner=false
  const go=()=>{const el=document.getElementById(pending);if(!el||done)return;const waiting=Array.from(root.querySelectorAll('[data-home-section]')).some(section=>Boolean(section.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)&&section.querySelector('.sb-section-placeholder'));if(waiting)return;done=true;observer.disconnect();frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{const header=document.querySelector('header.sb-navhero');const offset=(header?.getBoundingClientRect().height??72)+16;el.style.scrollMarginTop=offset+'px';el.setAttribute('tabindex','-1');el.focus({preventScroll:true});scrollPageTo(Math.max(0,el.getBoundingClientRect().top+window.scrollY-offset),!reduced);setActive(pending);setPending(null);});});};const observer=new MutationObserver(go);observer.observe(root,{childList:true,subtree:true});go();const timeout=setTimeout(()=>setPending(null),10000);return()=>{clearTimeout(timeout);cancelAnimationFrame(frame);observer.disconnect();};},[pending,currentView.name,reduced]);
  const navigate=(view:AppView)=>{setOpen(false);setPending(null);onNavigate(view);};
  const sectionLink=(id:string)=>{if(id==='featured-salons'){navigate({name:'directory'});return;}setOpen(false);setPending(id);if(currentView.name!=='about')onNavigate({name:'about'});};
- return <header data-scroll-owned="react" className={'sb-navhero'+(scrolled?' sb-nav-scrolled':'')}><div className="sb-container sb-navhero-row"><SalonBookLogo size="sm" className="sb-navhero-brand" onNavigateHome={()=>navigate({name:'home'})}/><div className="sb-navhero-links">{customerNavigation?<CustomerNavigation mobileOnly={false} currentView={currentView} onNavigate={navigate}/>:<nav className="sb-public-desktop-nav" aria-label={tx('nav.m717b9aad81')}><MegaNavigation showOwner={showOwner} active={['directory','profile'].includes(currentView.name)?'featured-salons':active} onNavigate={navigate} onSection={sectionLink}/></nav>}</div><div className="sb-navhero-actions"><LanguageSwitcher/>{user?<Button variant="ghost" className="sb-account-profile-link" aria-label={authLabel} onClick={()=>navigate(authTarget)}><span className="sb-nav-avatar" aria-hidden="true">{avatar && avatar.uid===avatarUid?<img src={avatar.src} alt="" width={34} height={34}/>:<UserRound size={19}/>}</span></Button>:<span className="sb-desktop-login"><Button flip variant="secondary" onClick={()=>navigate({name:'login'})}>{tx('nav.m2e157a51ec')}</Button></span>}<Button variant="primary" iconRight={ArrowRight} className="sb-navhero-book" onClick={()=>navigate({name:'directory'})}>{tx('nav.mf08cd23e06')}</Button>{admin&&<Button variant="ghost" iconOnly iconLeft={ShieldCheck} aria-label={tx('nav.mfccea7edda')} onClick={()=>navigate({name:'admin'})}/>}<Button ref={menuRef} variant="ghost" iconOnly className="sb-navhero-toggle" aria-label={open?tx('nav.mb34dcf6d0e'):tx('nav.m15822b4448')} aria-expanded={open} aria-controls="navhero-menu" onClick={()=>setOpen(v=>!v)}><span className={open?'sb-hamburger is-open':'sb-hamburger'} aria-hidden="true"><i/><i/><i/></span></Button></div></div>{menuHost&&createPortal(<AnimatePresence initial={false}>{open&&<motion.div key="nav-backdrop" className="sb-navhero-backdrop" aria-hidden="true" data-lenis-prevent initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:MOTION_SMALL,ease:MOTION_EASE}}/>}{open&&<NavigationPanel key="nav-panel" panelRef={panelRef} reduced={reduced} label={tx('nav.md49ac620f7')}>
+ return <header data-scroll-owned="react" className={'sb-navhero'+(scrolled?' sb-nav-scrolled':'')}><div className="sb-container sb-navhero-row"><SalonBookLogo size="sm" className="sb-navhero-brand" onNavigateHome={()=>navigate({name:'home'})}/><div className="sb-navhero-links">{customerNavigation?<CustomerNavigation mobileOnly={false} currentView={currentView} onNavigate={navigate}/>:<nav className="sb-public-desktop-nav" aria-label={tx('nav.m717b9aad81')}><MegaNavigation showOwner={showOwner||!user} active={['directory','profile'].includes(currentView.name)?'featured-salons':active} onNavigate={navigate} onSection={sectionLink}/></nav>}</div><div className="sb-navhero-actions"><LanguageSwitcher/>{avatarUid&&authReady&&!profileLoading&&currentView.name!=='ownerDashboard'&&<BookingNotificationBell key={avatarUid+notificationScope} uid={avatarUid} scope={notificationScope}/>}{user?<Button variant="ghost" className="sb-account-profile-link" aria-label={authLabel} onClick={()=>navigate(authTarget)}><span className="sb-nav-avatar" aria-hidden="true">{avatar && avatar.uid===avatarUid?<img src={avatar.src} alt="" width={34} height={34}/>:<UserRound size={19}/>}</span></Button>:<span className="sb-desktop-login"><Button flip variant="secondary" onClick={()=>navigate({name:'login'})}>{tx('nav.m2e157a51ec')}</Button></span>}<Button variant="primary" iconRight={ArrowRight} className="sb-navhero-book" onClick={()=>navigate({name:'directory'})}>{tx('nav.mf08cd23e06')}</Button>{admin&&<Button variant="ghost" iconOnly iconLeft={ShieldCheck} aria-label={tx('nav.mfccea7edda')} onClick={()=>navigate({name:'admin'})}/>}<Button ref={menuRef} variant="ghost" iconOnly className="sb-navhero-toggle" aria-label={open?tx('nav.mb34dcf6d0e'):tx('nav.m15822b4448')} aria-expanded={open} aria-controls="navhero-menu" onClick={()=>setOpen(v=>!v)}><span className={open?'sb-hamburger is-open':'sb-hamburger'} aria-hidden="true"><i/><i/><i/></span></Button></div></div>{menuHost&&createPortal(<AnimatePresence initial={false}>{open&&<motion.div key="nav-backdrop" className="sb-navhero-backdrop" aria-hidden="true" data-lenis-prevent initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:MOTION_SMALL,ease:MOTION_EASE}}/>}{open&&<NavigationPanel key="nav-panel" panelRef={panelRef} reduced={reduced} label={tx('nav.md49ac620f7')}>
  <div className="sb-restored-menu-heading"><SalonBookLogo variant="full" tone="dark" size="sm" loading="eager" onNavigateHome={()=>navigate({name:'home'})}/><span>{tx('nav.mda3241b7f1')}</span></div>
  <div onClick={event=>{if(event.target instanceof Element&&event.target.closest('button[lang]')){setOpen(false);menuRef.current?.focus();}}}><LanguageSwitcher variant="row"/></div>
  <div className="sb-restored-menu-pages">
@@ -135,7 +139,7 @@ export const Navbar=memo(function Navbar({currentView,onNavigate,showOwner=false
  <Button variant="ghost" iconLeft={Info} aria-current={currentView.name==='about'?'page':undefined} onClick={()=>navigate({name:'about'})}>{tx('nav.m4b63cc5b24')}</Button>
  </div>
  <SiteThemeButton/>
- <MegaNavigation showOwner={showOwner} mobile onNavigate={navigate} onSection={sectionLink}/>
+ <MegaNavigation showOwner={showOwner||!user} mobile onNavigate={navigate} onSection={sectionLink}/>
  <div className="sb-navhero-menu-extra">
  {canOpenOwnerPanel&&<Button variant="secondary" onClick={()=>navigate({name:'ownerDashboard'})}>{tx('ownerPanel.title')}</Button>}
  {admin&&<Button variant="secondary" iconLeft={ShieldCheck} aria-current={currentView.name==='admin'?'page':undefined} onClick={()=>navigate({name:'admin'})}>{tx('nav.mfccea7edda')}</Button>}

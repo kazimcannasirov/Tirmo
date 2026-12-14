@@ -242,7 +242,7 @@ export type AppView =
       initialLocation?: string;
     }
   | { name: 'staffProfile'; salonSlug: string; staffId: string }
-  | { name: 'profile'; salonSlug: string; initialDateIso?: string; initialServiceId?: string; initialStaffId?: string; repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'> }
+  | { name: 'profile'; salonSlug: string; initialDateIso?: string; initialTime?: string; initialServiceId?: string; initialStaffId?: string; repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'> }
   | { name: 'favorites' }
   | { name: 'registerSalon' }
   | { name: 'mySalons' }

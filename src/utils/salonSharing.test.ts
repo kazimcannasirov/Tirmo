@@ -5,6 +5,11 @@ import {parseHashToAppView} from './customerProfile';
 test('sharing links retain base deployment path but remove search/auth and old hashes',()=>{
  assert.equal(salonShareUrl('https://example.com/app/?token=private#profilim','salon-one'),'https://example.com/app/#salon/salon-one');
  const url=salonShareUrl('https://example.com/','əla salon/one?x#hash');assert.deepEqual(parseHashToAppView(new URL(url).hash),{name:'profile',salonSlug:'əla salon/one?x#hash'});
+ for(const selection of [{initialStaffId:'staff-one'},{initialServiceId:'service-one'}]){
+  const bookingLink=salonShareUrl('https://example.com/app/?token=private#sahib-paneli','salon-one',selection);
+  assert.equal(new URL(bookingLink).search,'');
+  assert.deepEqual(parseHashToAppView(new URL(bookingLink).hash),{name:'profile',salonSlug:'salon-one',...selection});
+ }
  for(const base of ['javascript:alert(1)','data:text/html,test','https://user:pass@example.com/'])assert.throws(()=>salonShareUrl(base,'salon'));
  assert.throws(()=>salonShareUrl('https://example.com/',' '));
 });

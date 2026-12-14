@@ -134,7 +134,7 @@ html[lang] .sb-app-shell .tirmo-photo-favorite .tirmo-favorite-toggle {
   background: var(--card);
   color: var(--text);
 }
-.tirmo-owner-day-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-block: 20px; }
+.tirmo-owner-day-stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-block: 20px; }
 .tirmo-owner-day-stats > div { padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .tirmo-owner-day-stats dt { color: var(--muted); font-size: .875rem; }
 .tirmo-owner-day-stats dd { margin: 6px 0 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
@@ -326,8 +326,10 @@ html[lang] .sb-app-shell .sb-navhero-menu-extra .tirmo-menu-whatsapp {
   border-radius: 12px;
   box-shadow: 0 12px 24px rgb(31 30 28 / .1);
 }
-.tirmo-mega-nav:not(.is-mobile) > details:first-child .tirmo-mega-panel { width: min(460px, 90vw); grid-template-columns: repeat(2,minmax(0,1fr)); }
-.tirmo-mega-nav:not(.is-mobile) > details:first-child .tirmo-mega-panel > :first-child { grid-column: 1 / -1; }
+.tirmo-mega-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(460px, 90vw); }
+.tirmo-mega-panel:is([data-menu="salons"], [data-menu="owners"]) > :first-child { grid-column: 1 / -1; }
+.tirmo-mega-panel > .sb-ui-button { width: 100%; min-width: 0; white-space: normal; }
+.tirmo-mega-panel > .sb-ui-button > svg { flex: none; }
 .tirmo-mega-nav > details:last-child .tirmo-mega-panel { inset-inline: auto 0; }
 .tirmo-mega-panel .sb-ui-button { justify-content: flex-start; text-align: start; overflow-wrap: anywhere; min-height: 44px; }
 .tirmo-mega-nav.is-mobile { display: grid; gap: 6px; }
@@ -513,6 +515,20 @@ html[lang] .sb-app-shell .tirmo-category-more,
 
 .tirmo-card-next-slot svg {
   flex: none;
+}
+.tirmo-card-next-slot > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tirmo-card-next-slot small {
+  display: block;
+  color: var(--text);
+  font-size: .78rem;
+}
+a.tirmo-card-next-slot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .tirmo-booking-result-actions {
@@ -727,7 +743,7 @@ html[lang] .sb-app-shell .tirmo-favorite-toggle[aria-pressed="true"] {
 
 @media (max-width: 767px) {
   .sb-app-shell[data-design=forest] .sb-customer-bottom-nav {
-    grid-template-columns: repeat(4,minmax(0,1fr));
+    grid-template-columns: repeat(5,minmax(0,1fr));
     padding-inline: 4px;
   }
 
@@ -736,7 +752,11 @@ html[lang] .sb-app-shell .tirmo-favorite-toggle[aria-pressed="true"] {
   }
 
   .sb-customer-bottom-nav button span {
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9.5px;
+    letter-spacing: -.01em;
   }
 }
 
@@ -995,5 +1015,1358 @@ html[lang] .sb-app-shell svg:is(.lucide-trash,.lucide-trash-2) {
 @media (max-width: 767px) {
   .tirmo-discovery-home .sk-home-search {
     order: 0;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Mobile directory: keep search, categories and availability within
+   the first screen so results begin immediately after the header.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .tirmo-directory-heading {
+    margin: 10px 0 12px;
+  }
+
+  .tirmo-directory-heading > p,
+  .tirmo-directory-heading > div {
+    display: none;
+  }
+
+  .sb-app-shell[data-layout=sketch] .tirmo-directory-heading h1 {
+    font-size: 1.55rem;
+    line-height: 1.2;
+  }
+
+  .tirmo-discovery-directory .sk-search {
+    position: sticky;
+    top: 72px;
+    z-index: 24;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    margin: 0 0 6px;
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 4px 18px rgb(31 30 28 / .07);
+  }
+
+  .tirmo-discovery-directory .sk-search > label > span {
+    display: none;
+  }
+
+  .sb-app-shell[data-design=forest][data-layout=sketch] .tirmo-discovery-directory .sk-search > .sb-ui-button {
+    display: none;
+  }
+
+  .tirmo-discovery-directory .sk-search :is(input, select) {
+    height: 44px;
+    padding: 0 38px 0 40px;
+    font-size: 15px;
+  }
+
+  .tirmo-discovery-directory .sk-search > label svg {
+    left: 12px;
+    top: 13px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .tirmo-discovery-directory .sk-search > label .sk-directory-select-arrow {
+    left: auto;
+    right: 10px;
+  }
+
+  .tirmo-discovery-directory .sk-search .sk-directory-clear {
+    right: 1px;
+    top: 1px;
+  }
+
+  .tirmo-discovery-directory .sk-category-strip {
+    padding: 8px 0 6px;
+  }
+
+  .tirmo-discovery-directory .sk-category-strip button {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+
+  .tirmo-discovery-directory .tirmo-category-scroll {
+    margin-bottom: 2px;
+  }
+
+  .tirmo-discovery-directory .tirmo-availability-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    margin: 4px 0 2px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .tirmo-discovery-directory .tirmo-availability-filter::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tirmo-discovery-directory .tirmo-availability-filter > span {
+    flex: none;
+    margin: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .tirmo-discovery-directory .tirmo-availability-filter .sb-ui-button {
+    flex: none;
+    min-height: 38px;
+    padding-block: 6px;
+    font-size: 12.5px;
+  }
+
+  .tirmo-discovery-directory .sk-catalog-controls {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 6px;
+  }
+
+  .tirmo-discovery-directory .sk-catalog-controls > div:first-child {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 12px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tirmo-discovery-directory .sk-catalog-controls > div:first-child::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tirmo-discovery-directory .sk-catalog-controls label {
+    flex: none;
+    min-height: 34px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .tirmo-discovery-directory .sk-catalog-sort {
+    width: auto;
+    min-width: 0;
+    flex: none;
+    margin-left: 0;
+  }
+
+  .tirmo-discovery-directory .sk-catalog-sort > label {
+    display: none;
+  }
+
+  .tirmo-discovery-directory .tirmo-directory-results-heading {
+    margin-block: 8px 12px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Mobile home: hero, search and categories collapse into a compact
+   opening so featured salons appear in the first screenful.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .tirmo-discovery-home .sk-home-hero {
+    padding: 16px 0 14px;
+  }
+
+  .tirmo-discovery-home .sk-home-intro {
+    padding: 0;
+  }
+
+  .tirmo-discovery-home .sk-home-eyebrow {
+    margin-bottom: 8px;
+    font-size: .7rem;
+  }
+
+  .tirmo-discovery-home .sk-home-intro h1 {
+    font-size: 1.85rem;
+    line-height: 1.16;
+  }
+
+  .sb-app-shell[data-layout=sketch] .tirmo-discovery-home .sk-home-intro h1 {
+    font-size: 1.8rem;
+    line-height: 1.16;
+  }
+
+  .tirmo-discovery-home .sk-home-lead {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 8px;
+    font-size: .9rem;
+    line-height: 1.5;
+  }
+
+  .tirmo-discovery-home .sk-home-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    margin-bottom: 4px;
+  }
+
+  .tirmo-discovery-home .sk-home-search > label > span,
+  .tirmo-discovery-home .sk-home-search > label:nth-of-type(2),
+  .tirmo-discovery-home .tirmo-discovery-guest {
+    display: none;
+  }
+
+  .tirmo-discovery-home .sk-home-search input,
+  .tirmo-discovery-home .sk-home-search select {
+    height: 46px;
+    font-size: 15px;
+  }
+
+  html[lang] .sb-app-shell[data-layout=sketch] .tirmo-discovery-home .sk-home-search > .sb-ui-button {
+    height: 46px;
+    min-height: 46px;
+    min-width: 0;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .tirmo-discovery-home .tirmo-discovery-section {
+    margin-block: 20px;
+  }
+
+  .tirmo-discovery-home .tirmo-discovery-section h2 {
+    margin-bottom: 8px;
+    font-size: 1.15rem;
+  }
+
+  .tirmo-discovery-home .tirmo-discovery-categories {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .tirmo-discovery-home .tirmo-discovery-categories::-webkit-scrollbar {
+    display: none;
+  }
+
+  html[lang] .sb-app-shell[data-layout=sketch] .tirmo-discovery-home .tirmo-discovery-categories .sb-ui-button {
+    flex: none;
+    min-height: 38px;
+    height: 38px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .tirmo-discovery-home .tirmo-discovery-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .tirmo-discovery-home .tirmo-discovery-steps p {
+    margin-top: 2px;
+    font-size: .875rem;
+  }
+}
+
+/* Mobile salon cards become a compact horizontal list item: photo,
+   name, place, price and next free slot are all visible at once. */
+@media (max-width: 767px) {
+  .tirmo-discovery-home .sk-salon-grid,
+  .tirmo-discovery-directory .sk-salon-grid {
+    gap: 10px;
+  }
+
+  .tirmo-discovery-card {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-photo {
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 132px;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-body {
+    grid-column: 1 / -1;
+    padding: 12px;
+    gap: 4px;
+  }
+
+  .tirmo-discovery-card:has(.tirmo-discovery-photo) .tirmo-discovery-card-body {
+    grid-column: 2;
+    padding: 10px 12px;
+    gap: 3px;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-top {
+    flex-wrap: wrap;
+    font-size: .75rem;
+  }
+
+  .tirmo-discovery-card h2 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .tirmo-discovery-card p {
+    font-size: .8125rem;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-service {
+    display: block;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font-size: .8125rem;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-service > span {
+    display: none;
+  }
+
+  .tirmo-discovery-card .tirmo-card-no-photo {
+    font-size: .75rem;
+  }
+
+  .tirmo-discovery-card .tirmo-card-next-slot {
+    font-size: .75rem;
+    padding: 4px 8px;
+    align-self: flex-start;
+  }
+
+  .tirmo-discovery-card footer {
+    padding-top: 4px;
+  }
+
+  .tirmo-discovery-card .tirmo-photo-favorite {
+    inset-block-start: 6px;
+    inset-inline-end: 6px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Mobile salon profile: the page opens on a compact identity card and
+   the booking steps stay pinned under the header, so choosing service,
+   time and confirmation never needs a scroll back to the top.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .tirmo-salon-page {
+    padding-top: 6px;
+    padding-bottom: 168px;
+  }
+
+  .tirmo-salon-page > .sb-ui-button {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .tirmo-salon-page .sk-salon-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin: 0 0 12px;
+  }
+
+  .tirmo-salon-page .tirmo-photo-carousel-inline {
+    --inline-photo-height: 172px;
+  }
+
+  .tirmo-salon-page .tirmo-photo-carousel-inline footer {
+    padding-top: 0;
+  }
+
+  .tirmo-salon-page .tirmo-photo-carousel-inline .tirmo-photo-dots button {
+    min-height: 26px;
+  }
+
+  .tirmo-salon-page .sk-salon-introduction > div:first-child {
+    min-height: 0;
+    gap: 8px;
+  }
+
+  .tirmo-salon-page .sk-salon-introduction h1 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .tirmo-salon-page .sk-salon-introduction p,
+  .tirmo-salon-page .sk-salon-introduction > a {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .tirmo-salon-page .sk-salon-introduction > a {
+    min-height: 34px;
+    align-items: center;
+  }
+
+  .tirmo-salon-page .sk-salon-introduction > a svg {
+    margin-top: 0;
+  }
+
+  .tirmo-salon-page .sk-salon-introduction .sk-status {
+    font-size: 11px;
+  }
+
+  .tirmo-salon-page .tirmo-salon-share {
+    margin-block: 6px 0;
+  }
+
+  html[lang] .sb-app-shell[data-design=forest] .tirmo-salon-page .tirmo-salon-share .kss-trigger {
+    min-height: 36px;
+    padding: 8px 16px;
+    font-size: 13px;
+  }
+
+  /* The "Ustalar" shortcut panel repeats the specialist picker further
+     down the page, so on mobile it only adds scroll. */
+  .tirmo-salon-page .tirmo-staff-list {
+    display: none;
+  }
+
+  .tirmo-salon-page .sk-booking-steps {
+    position: sticky;
+    top: 72px;
+    z-index: 26;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
+    margin: 0 -16px 14px;
+    padding: 6px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 2px 10px rgb(31 30 28 / .04);
+  }
+
+  .tirmo-salon-page .sk-booking-steps > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    flex-direction: row;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 2px;
+    font-size: 11.5px;
+    line-height: 1.2;
+    text-align: center;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--card);
+  }
+
+  .tirmo-salon-page .sk-booking-steps > button > span {
+    width: 17px;
+    height: 17px;
+    font-size: 10px;
+  }
+
+  .tirmo-salon-page :is(h2[id], aside[id]) {
+    scroll-margin-top: 154px;
+  }
+
+  .tirmo-salon-page .sk-white-panel {
+    padding: 14px;
+    border-radius: 12px;
+  }
+
+  .tirmo-salon-page .sk-white-panel > h2 {
+    margin-bottom: 10px;
+    font-size: 17px;
+  }
+
+  .tirmo-salon-page .sk-service-choice {
+    min-height: 46px;
+  }
+
+  .tirmo-salon-page .sk-specialist-choice {
+    min-height: 52px;
+  }
+
+  .tirmo-salon-page .sk-calendar {
+    gap: 12px;
+  }
+
+  .tirmo-salon-page .sk-time-card .sb-time-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr));
+    gap: 6px;
+  }
+
+  .tirmo-salon-page .sk-time-card .sb-time-option {
+    min-height: 40px;
+    font-size: 13px;
+  }
+
+  .tirmo-salon-page .sk-booking-summary {
+    padding: 16px;
+  }
+
+  .tirmo-salon-page .sk-confirm-form {
+    gap: 12px;
+    padding-top: 16px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Owner panel on mobile and tablet: the section switcher stays pinned
+   under the topbar instead of hiding inside the drawer, so an owner can
+   jump between bookings, finance and services with one tap.
+   ------------------------------------------------------------------ */
+.sk-owner-tabs {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .sk-owner-tabs {
+    display: flex;
+    position: sticky;
+    top: 72px;
+    z-index: 24;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 12px;
+    overflow-x: auto;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sk-owner-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  html[lang] .sb-app-shell .sk-owner-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    min-height: 38px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  html[lang] .sb-app-shell .sk-owner-tabs button svg {
+    flex: none;
+  }
+
+  html[lang] .sb-app-shell .sk-owner-tabs button[aria-current=page] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .sk-owner-topbar {
+    top: 0;
+  }
+
+  .sk-owner-content {
+    padding-top: 16px;
+  }
+
+  .sk-owner-content > .sk-page-heading {
+    margin-bottom: 16px;
+  }
+
+  .sk-owner-content > .sk-page-heading h1 {
+    font-size: 22px;
+    scroll-margin-top: 146px;
+  }
+
+  .sk-owner-page-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: none;
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 767px) {
+  .sk-owner-tabs {
+    top: 60px;
+  }
+
+  .sk-owner-tabs button {
+    min-height: 36px;
+    height: 36px;
+    font-size: 12px;
+  }
+}
+
+/* Keep the salon rating visible on compact mobile cards. */
+@media (max-width: 767px) {
+  .tirmo-discovery-card .tirmo-discovery-card-top {
+    display: flex;
+    align-items: center;
+    gap: 4px 8px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-top > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-top > span:last-child {
+    flex: none;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-card-top .tirmo-score {
+    min-height: 20px;
+    padding-block: 1px;
+    font-size: .7rem;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Mobile access page: tighten the headline and card so the login
+   button and the Google option both fit on the first screen.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .tirmo-auth-page {
+    padding-top: 12px;
+  }
+
+  .tirmo-auth-page .sk-access-message {
+    margin: 4px 0 14px;
+  }
+
+  .sb-app-shell[data-layout=sketch] .tirmo-auth-page .sk-access-message .sk-click-headline {
+    font-size: 27px;
+    line-height: 1.2;
+  }
+
+  .tirmo-auth-page .sk-access-grid {
+    margin-top: 0;
+  }
+
+  .tirmo-auth-page .sk-auth-card {
+    padding: 18px 16px;
+  }
+
+  .tirmo-auth-page .sk-auth-card > h2 {
+    font-size: 22px !important;
+  }
+
+  .tirmo-auth-page .sk-auth-tabs {
+    margin: 14px 0;
+  }
+
+  .tirmo-auth-page .sk-login-form fieldset {
+    gap: 12px;
+  }
+
+  .tirmo-auth-page .sk-login-form label {
+    gap: 4px;
+  }
+
+  .tirmo-auth-page .sk-login-form input {
+    min-height: 44px;
+  }
+
+  .tirmo-auth-page .sk-or {
+    margin-block: 10px;
+  }
+
+  .tirmo-auth-page .sk-guest-link {
+    min-height: 38px;
+    padding-block: 6px;
+  }
+}
+
+/* Desktop salon profile: the confirmation panel follows the visitor so
+   the price and the confirm button are always in sight. */
+@media (min-width: 901px) {
+  .sk-salon-page .tirmo-booking-layout > .sk-booking-summary {
+    position: sticky;
+    top: 104px;
+    align-self: start;
+    max-height: calc(100dvh - 120px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Help / about page on phones: keep a compact page title instead of
+   dropping the visitor straight into the FAQ list.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .sb-app-shell .sk-public-help .sk-help-main > .sk-customer-topbar,
+  .sb-app-shell .sk-help-layout .sk-help-main > .sk-customer-topbar {
+    display: flex;
+    padding: 12px 16px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sb-app-shell .sk-help-main > .sk-customer-topbar > h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  .sb-app-shell .sk-public-help .sk-help-content,
+  .sb-app-shell .sk-help-layout .sk-help-content {
+    padding-top: 14px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Owner panel on phones: one-row topbar, pinned section tabs and a
+   two-row agenda toolbar so today's appointments start high on screen.
+   ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .sk-owner-shell .sk-owner-topbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: 56px;
+    min-height: 56px;
+    padding: 6px 12px;
+    gap: 6px;
+  }
+
+  .sk-owner-topbar .sk-owner-menu-toggle {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .sk-owner-topbar .sk-owner-mobile-brand {
+    display: inline-flex !important;
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .sk-owner-salon-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+
+  .sk-owner-salon-picker > svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
+  }
+
+  .sk-owner-salon-picker select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    font-size: 12px !important;
+    padding-block: 4px;
+  }
+
+  .sk-owner-shell .sk-owner-topbar > div:last-child {
+    grid-area: auto;
+    flex: 0 0 auto;
+    margin-left: 0;
+    gap: 0;
+  }
+
+  .sk-owner-tabs {
+    top: 56px;
+    padding: 5px 10px;
+    gap: 5px;
+  }
+
+  .sk-owner-tabs button {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12px !important;
+  }
+
+  .sk-owner-content {
+    padding-top: 14px;
+  }
+
+  .sk-owner-content > .sk-page-heading {
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+
+  .sk-owner-content > .sk-page-heading h1 {
+    font-size: 21px;
+    scroll-margin-top: 118px;
+  }
+
+  .sk-owner-bookings-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .sk-owner-bookings-toolbar .sk-day-tabs {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: stretch;
+    gap: 4px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .sk-owner-bookings-toolbar .sk-day-tabs button {
+    flex: 1 1 0;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 4px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .tirmo-owner-staff-filter {
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .tirmo-owner-staff-filter > span {
+    display: none;
+  }
+
+  .tirmo-owner-staff-filter select {
+    width: 100%;
+    min-height: 36px;
+    height: 36px;
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+
+  .sk-owner-date-navigation {
+    gap: 2px;
+    justify-content: flex-end;
+  }
+
+  html[lang] .sb-app-shell .sk-owner-date-navigation > .sb-ui-button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+
+  .sk-owner-date-field {
+    min-height: 36px;
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+
+  .sk-owner-date-field > span {
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+
+  .sk-daily-bookings > header {
+    padding: 12px 14px;
+    min-height: 0;
+  }
+}
+
+/* Compact agenda cards on phones: time, client, service, status, price
+   and the two main actions stay inside one short block. */
+@media (max-width: 900px) {
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 2px 10px;
+    padding: 12px 14px;
+    min-height: 0;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.sk-agenda-time {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: start;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row .sk-agenda-time time {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row .sk-agenda-time small {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.sk-agenda-client {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row .sk-agenda-client strong {
+    display: block;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.sk-agenda-service {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.sk-agenda-staff {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.tirmo-agenda-price {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.sk-agenda-status {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row > td.sk-agenda-actions {
+    grid-column: 2 / 4;
+    grid-row: 4;
+    justify-self: stretch;
+    margin-top: 6px;
+  }
+
+  .sk-owner-shell .sk-owner-booking-table tr.sk-agenda-row .sk-booking-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+  }
+
+  html[lang] .sb-app-shell .sk-owner-booking-table tr.sk-agenda-row .sk-booking-actions > .sb-ui-button {
+    min-height: 38px;
+    height: 38px;
+    font-size: 12px;
+    padding-inline: 12px;
+  }
+
+  .sk-owner-booking-table tr.sk-agenda-row .sk-row-actions summary {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+  }
+
+  .sk-owner-booking-table tr.sk-agenda-row .sk-status {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+
+  .sk-owner-date-navigation {
+    height: 36px;
+  }
+
+  .sk-owner-date-navigation .sk-owner-date-field {
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .sk-owner-date-navigation > .sb-ui-button {
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+}
+
+/* Finance header on phones: period switch and date field in two tight rows. */
+@media (max-width: 767px) {
+  .sk-owner-shell .sk-finance-toolbar {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .sk-owner-shell .sk-finance-toolbar .sk-booking-tabs {
+    display: flex;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    gap: 4px;
+  }
+
+  .sk-owner-shell .sk-finance-toolbar .sk-booking-tabs button {
+    flex: 1 1 0;
+    min-height: 38px;
+    height: 38px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .sk-owner-shell .sk-finance-toolbar > input {
+    width: 100%;
+    min-height: 40px;
+    height: 40px;
+    font-size: 13px;
+  }
+}
+
+.tirmo-salon-photo-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: var(--sb-soft);
+  color: var(--sb-accent);
+}
+
+.tirmo-booking-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+
+.tirmo-owner-setup-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tirmo-owner-setup-progress li {
+  padding: .3rem .65rem;
+  border: 1px solid var(--sb-border);
+  border-radius: 999px;
+  color: var(--sb-muted);
+  font-size: .875rem;
+}
+
+.tirmo-owner-setup-progress [aria-current="step"] {
+  background: var(--sb-soft);
+  color: var(--sb-ink);
+  font-weight: 700;
+}
+
+.tirmo-owner-today {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 16px;
+}
+
+.tirmo-owner-today .sb-ui-button {
+  min-width: 0;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: start;
+}
+
+.tirmo-owner-today .sb-ui-button[aria-pressed="true"] {
+  background: var(--bg-sand);
+  border-color: var(--accent);
+}
+
+.tirmo-owner-today strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 359px) {
+  .tirmo-owner-today .sb-ui-button {
+    flex-wrap: wrap;
+  }
+}
+
+.tirmo-notification-bell {
+  position: relative;
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--text);
+}
+
+.tirmo-notification-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  min-width: 19px;
+  padding: 0 4px;
+  border: 2px solid var(--card);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+html:not([data-theme="dark"]) .tirmo-notification-badge { color: white; }
+
+.tirmo-notification-menu {
+  position: fixed;
+  inset: auto;
+  width: min(380px, calc(100% - 24px));
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 12px 36px rgb(0 0 0 / .18);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 170ms ease, transform 170ms ease, display 170ms allow-discrete, overlay 170ms allow-discrete;
+}
+
+.tirmo-notification-menu:popover-open {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .tirmo-notification-menu:popover-open {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tirmo-notification-menu { transition: none; }
+}
+
+.tirmo-notification-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tirmo-notification-undo {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.tirmo-notification-header {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px clamp(16px, 4vw, 24px);
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+.tirmo-notification-header p {
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+
+/* One compact rhythm for controls while keeping mobile touch targets usable. */
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .sb-ui-button[data-size="sm"]:not([data-surface], [data-icon-only]) {
+  min-height: 40px;
+  padding-block: 7px;
+  padding-inline: 13px;
+  font-size: 13px;
+  line-height: 1.3;
+  gap: 7px;
+}
+
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .sb-ui-button[data-size="md"]:not([data-surface], [data-icon-only]) {
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .sb-ui-button[data-size="lg"]:not([data-surface], [data-icon-only]) {
+  min-height: 48px;
+  padding: 9px 19px;
+}
+
+@media (pointer: coarse) {
+  html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .sb-ui-button[data-size="sm"]:not([data-surface], [data-icon-only]) {
+    min-height: 44px;
+  }
+}
+
+/* Match the search button to the adjacent fields. */
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] :is(.sk-home-search,.sk-search) > .sb-ui-button:not([data-surface]) {
+  min-height: 46px;
+  min-width: 108px;
+  padding-inline: 14px;
+}
+
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] :is(.sk-home-search,.sk-search) :is(input,select) {
+  height: 46px;
+  min-height: 46px;
+}
+
+@media (max-width: 767px) {
+  html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .sk-home-search > .sb-ui-button:not([data-surface]) {
+    min-width: 0;
+  }
+}
+
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .tirmo-mega-panel > .sb-ui-button:not([data-surface]) {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.tirmo-mega-panel > .sb-ui-button > svg {
+  width: 16px;
+  height: 16px;
+  justify-self: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tirmo-mega-nav details[open] > .tirmo-mega-panel,
+  .sk-salon-extra[open] > :not(summary) {
+    animation: tirmo-disclosure-in 200ms var(--motion-ease) both;
+  }
+
+  .tirmo-discovery-home .sk-home-search > label > div {
+    transition: box-shadow 160ms ease;
+  }
+
+  .tirmo-discovery-home .sk-home-search > label > div:focus-within {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .sk-salon-page :is(.sk-service-choice, .sb-calendar-day, .sb-time-options .sb-time-option) {
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+
+  .tirmo-discovery-card .tirmo-discovery-photo img {
+    transition: scale 320ms var(--motion-ease);
+  }
+
+  .tirmo-discovery-card:has(a:focus-visible) .tirmo-discovery-photo img {
+    scale: 1.035;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .tirmo-discovery-card:hover .tirmo-discovery-photo img {
+    scale: 1.035;
+  }
+}
+
+@keyframes tirmo-disclosure-in {
+  from { opacity: .35; translate: 0 -4px; }
+  to { opacity: 1; translate: 0; }
+}
+
+.tirmo-notification-footer {
+  padding: 10px clamp(12px, 4vw, 18px);
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+
+.tirmo-notification-menu > .tirmo-notification-footer {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+}
+
+.tirmo-notification-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+
+html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .tirmo-notification-actions > .sb-ui-button:not([data-surface]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  height: 100%;
+  padding: 6px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  text-wrap: balance;
+}
+
+@media (pointer: coarse) {
+  html[lang] .sb-app-shell[data-layout="sketch"][data-design="forest"] .tirmo-notification-actions > .sb-ui-button:not([data-surface]) {
+    min-height: 44px;
   }
 }

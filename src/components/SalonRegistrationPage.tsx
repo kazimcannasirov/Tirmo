@@ -12,7 +12,7 @@ import { SalonCategorySelector } from './SalonCategorySelector';
 import { classificationForWrite } from '../utils/salonRegistration';
 import { Reveal } from './Reveal';
 import { useState } from 'react';
-import { OwnerPlanPicker } from './OwnerPlanPicker';
+import { OwnerPlanPicker, OwnerSetupProgress } from './OwnerPlanPicker';
 import {
   ArrowLeft,
   ArrowRight,
@@ -272,7 +272,7 @@ export function SalonRegistrationPage({
         <div className="bg-[var(--sb-card)] border border-[color:var(--sb-border)] rounded-[18px] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           <div className="lg:col-span-7 p-8 sm:p-10 space-y-6">
             <div className="space-y-2.5">
-              
+              <OwnerSetupProgress step="accountStep"/>
               <Reveal as="h1" className="text-2xl sm:text-3xl font-bold tracking-tight text-[color:var(--sb-ink)] sb-page-title">
                 {tx("ownerPlans.accountTitle")}</Reveal>
               <p className="sb-copy text-sm sm:text-base text-[color:var(--sb-muted)] leading-relaxed">{tx("ownerPlans.accountHint")}</p>
@@ -288,6 +288,7 @@ export function SalonRegistrationPage({
             )}
 
             <div className="flex flex-wrap gap-3 pt-2">
+              <Button variant="ghost" onClick={()=>setDraft(previous=>({...previous,requestedPlan:undefined}))}>{tx('emailAccount.back')}</Button>
               <Button variant="primary" onClick={()=>setAccountMode('create')}>{tx('ownerPlans.createAccount')}</Button>
               <Button variant="secondary" onClick={()=>setAccountMode('login')}>{tx('ownerPlans.haveAccount')}</Button>
             </div>
@@ -391,6 +392,7 @@ export function SalonRegistrationPage({
         </Button>
       </div>
 
+      <OwnerSetupProgress step={step===4?"reviewStep":"salonStep"}/>
       {/* Multi-step Progress Strip */}
       <nav aria-label={tx("mySalons.m72f0cc6884")}>
         <ol className="grid grid-cols-2 lg:grid-cols-4 gap-3">

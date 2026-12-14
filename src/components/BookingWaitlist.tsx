@@ -4,11 +4,18 @@ import {Button} from './ui/Button.jsx';
 import {callBookingApi} from '../services/bookingApi';
 import {formatIsoDateAz} from '../utils/availability';
 import {formatClock,tx} from '../i18n/core';
+import {appViewToHash} from '../utils/customerProfile';
 import type {AppView} from '../types/salon';
 
-interface Entry {
+export interface WaitlistEntry {
   salonId:string;dateIso:string;slug:string;salonName:string;
-  time:string|null;serviceName:string|null;
+  time:string|null;serviceName:string|null;serviceId:string|null;
+}
+export const waitlistChangeEvent='tirmo-waitlist-change';
+export function waitlistBookingHref(item:WaitlistEntry) {
+  if (!item.time || !item.serviceId) return null;
+  return appViewToHash({name:'profile',salonSlug:item.slug,initialDateIso:item.dateIso,
+    initialServiceId:item.serviceId,initialTime:item.time});
 }
 interface Props {
   uid?:string;
@@ -17,7 +24,7 @@ interface Props {
 }
 
 export function BookingWaitlist({uid,selection,onNavigate}:Props) {
-  const [items,setItems]=useState<Entry[]|null>(null);
+  const [items,setItems]=useState<WaitlistEntry[]|null>(null);
   const [error,setError]=useState(false);
   const [busy,setBusy]=useState(false);
   const request=useRef(0);
@@ -30,7 +37,7 @@ export function BookingWaitlist({uid,selection,onNavigate}:Props) {
       loading=true;
       const id=++request.current;
       try {
-        const rows=await callBookingApi<Entry[]>('waitlist',{action:'list'});
+        const rows=await callBookingApi<WaitlistEntry[]>('waitlist',{action:'list'});
         if(request.current===id){setItems(rows);setError(false);}
       } catch {if(request.current===id)setError(true);}
       finally {loading=false;}
@@ -48,14 +55,16 @@ export function BookingWaitlist({uid,selection,onNavigate}:Props) {
     const id=++request.current;
     setError(false);setBusy(true);
     try {
-      const rows=await callBookingApi<Entry[]>('waitlist',{action,salonId:target.salonId,dateIso:target.dateIso});
+      const rows=await callBookingApi<WaitlistEntry[]>('waitlist',{action,salonId:target.salonId,dateIso:target.dateIso});
       if(request.current===id)setItems(rows);
+      window.dispatchEvent(new Event(waitlistChangeEvent));
     } catch {if(request.current===id)setError(true);}
     finally {if(request.current===id){mutating.current=false;setBusy(false);}}
   }
 
   if(selection){
     const watched=items?.find(row=>row.salonId===selection.salonId&&row.dateIso===selection.dateIso);
+    const href=watched&&waitlistBookingHref(watched);
     return <div className="sk-white-panel tirmo-waitlist">
       <h3>{tx('bookingExtras.waitlistPanel')}</h3>
       <p>{formatIsoDateAz(selection.dateIso).longLabel}</p>
@@ -65,6 +74,7 @@ export function BookingWaitlist({uid,selection,onNavigate}:Props) {
       {watched&&<p role="status">{watched.time
         ?tx('bookingExtras.waitlistOpen',{time:formatClock(watched.time),service:watched.serviceName??''})
         :tx('bookingExtras.waitlistSaved')}</p>}
+      {href&&<Button as="a" href={href} variant="primary">{tx('bookingExtras.viewTime')}</Button>}
       {error&&<p role="alert">{tx('bookingExtras.waitlistError')}</p>}
     </div>;
   }
@@ -76,7 +86,7 @@ export function BookingWaitlist({uid,selection,onNavigate}:Props) {
       <p>{formatIsoDateAz(item.dateIso).longLabel} · {item.time?
         tx('bookingExtras.waitlistOpen',{time:formatClock(item.time),service:item.serviceName??''}):tx('bookingExtras.waitlistSaved')}</p>
       <div className="flex flex-wrap gap-2">
-        {item.time&&<Button variant="primary" onClick={()=>onNavigate?.({name:'profile',salonSlug:item.slug,initialDateIso:item.dateIso})}>{tx('bookingExtras.viewTime')}</Button>}
+        {waitlistBookingHref(item)&&<Button as="a" href={waitlistBookingHref(item)!} variant="primary">{tx('bookingExtras.viewTime')}</Button>}
         <Button variant="ghost" disabled={busy} onClick={()=>void update('leave',item)}>{tx('bookingExtras.waitlistLeave')}</Button>
       </div>
     </li>)}</ul>

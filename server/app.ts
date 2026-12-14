@@ -7,7 +7,7 @@ import { approveSalon, salonAccessInfo, salonBookingStatus, startSalonTrial } fr
 import { BookingDatabase } from './firestoreClient';
 import express from 'express';
 import { ApiError, BackendIdentity, RestError, type BackendConfig } from './firebaseRest';
-import { createBooking, updateBookingStatus, rescheduleBooking, rescheduleOptions, createManualBooking, manualBookingOptions, publicNextAvailability } from './bookings';
+import { blockStaffTime, createBooking, updateBookingStatus, rescheduleBooking, rescheduleOptions, createManualBooking, manualBookingOptions, publicNextAvailability } from './bookings';
 export function createApi(config: BackendConfig, gateway = new EpointGateway()) {
   const app = express();
   const identity = new BackendIdentity(config);
@@ -42,7 +42,7 @@ export function createApi(config: BackendConfig, gateway = new EpointGateway()) 
     }
   });
   app.all('/api/booking/salon-status', (_req,res) => { res.set('Allow','POST').status(405).json({ error: { status:'method-not-allowed',message:'POST tələb olunur.' } }); });
-  for (const [route,handler] of [['create',createBooking],['status',updateBookingStatus],['reschedule',rescheduleBooking],['reschedule-options',rescheduleOptions],['manual-create',createManualBooking],['manual-options',manualBookingOptions],['waitlist',updateWaitlist],['customer-rating',rateCustomer],['salon-review',reviewSalon],['salon-approval',approveSalon],['salon-access',async(db:BookingDatabase,uid:string,d:any)=>{const info=await salonAccessInfo(db,uid,d);return {...info,paymentConfigured:gateway.configured()};}],['salon-trial',startSalonTrial],['payment-create',(db:BookingDatabase,uid:string,d:any)=>createCheckout(db,gateway,uid,d)],['payment-check',(db:BookingDatabase,uid:string,d:any)=>checkCheckout(db,gateway,uid,d)]] as const) {
+  for (const [route,handler] of [['create',createBooking],['status',updateBookingStatus],['reschedule',rescheduleBooking],['reschedule-options',rescheduleOptions],['manual-create',createManualBooking],['manual-options',manualBookingOptions],['block-time',blockStaffTime],['waitlist',updateWaitlist],['customer-rating',rateCustomer],['salon-review',reviewSalon],['salon-approval',approveSalon],['salon-access',async(db:BookingDatabase,uid:string,d:any)=>{const info=await salonAccessInfo(db,uid,d);return {...info,paymentConfigured:gateway.configured()};}],['salon-trial',startSalonTrial],['payment-create',(db:BookingDatabase,uid:string,d:any)=>createCheckout(db,gateway,uid,d)],['payment-check',(db:BookingDatabase,uid:string,d:any)=>checkCheckout(db,gateway,uid,d)]] as const) {
     app.post(`/api/booking/${route}`, async (req,res) => {
       res.set('Cache-Control','no-store');
       try {

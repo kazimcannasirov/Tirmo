@@ -7,8 +7,10 @@ export function scrollPageTo(top:number,smooth=true){
 }
 export function scrollElementTo(element:HTMLElement|null,smooth=true){
  if(!element)return;
- if(controller){controller.resize();controller.scrollTo(element,{offset:-96,immediate:!smooth,force:true});wake?.();return;}
- element.scrollIntoView({behavior:smooth?'smooth':'auto',block:'start'});
+ controller?.resize();
+ const margin=parseFloat(getComputedStyle(element).scrollMarginTop);
+ const gap=Number.isFinite(margin)&&margin>0?margin:96;
+ scrollPageTo(Math.max(0,element.getBoundingClientRect().top+window.scrollY-gap),smooth);
 }
 
 let locks=0;let previousOverflow='';let previousPadding='';let previousRootOverflow='';let previousRootOverscroll='';

@@ -23,6 +23,9 @@ test('revenue uses completed historical totals, exact cents and transparent serv
 });
 test('new customer count uses first completed visit across full history and visits exclude cancelled appointments',()=>{
  const result=ownerDashboardSummary([booking({id:'old',appointmentDate:'2026-10-10'}),booking(),booking({id:'new',customerPhone:'+994507654321'}),booking({id:'cancel',customerPhone:'+994509999999',status:'cancelled'})],'2026-11-18');assert.equal(result.newCustomers,1);assert.equal(result.todayCount,3);assert.equal(result.monthRevenue.total,60);
+ const pending=ownerDashboardSummary([booking({status:'pending'}),booking({status:'pending',appointmentDate:'2026-11-19'}),booking({status:'confirmed'})],'2026-11-18');
+ assert.equal(pending.todayCount,2);
+ assert.equal(pending.todayPendingCount,1);
 });
 test('owner route roundtrips without changing existing salon/profile routes',()=>{assert.deepEqual(parseHashToAppView('#sahib-paneli'),{name:'ownerDashboard'});assert.equal(appViewToHash({name:'ownerDashboard'}),'#sahib-paneli');assert.deepEqual(parseHashToAppView('#salonlarim'),{name:'mySalons'});assert.equal(appViewToHash({name:'customerProfile'}),'#profilim');});
 

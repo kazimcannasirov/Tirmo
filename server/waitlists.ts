@@ -48,6 +48,7 @@ export async function updateWaitlist(db:BookingDatabase,uid:string,input:unknown
     const changed=history.slice(history.findIndex(event=>event.id===entry.previousCancellation)+1);
     const slot=changed.length?await nextAvailableTime(tx,entry.salonId,entry.dateIso,clock,changed.map(event=>event.start)):null;
     return {salonId:entry.salonId,dateIso:entry.dateIso,slug:String(salon.data.slug??entry.salonId),
-      salonName:String(salon.data.name??''),time:slot?.time??null,serviceName:slot?.serviceName??null};
+      salonName:String(salon.data.name??''),time:slot?.time??null,serviceName:slot?.serviceName??null,
+      serviceId:slot?.serviceId??null};
   }))).then(rows=>rows.filter(row=>row!==null));
 }

@@ -52,6 +52,10 @@ export function AvailabilityCalendarPicker({
   const selectedCalDay =
     calendarDays.find((d) => d.dateIso === selectedDateIso) ?? calendarDays[0];
 
+  const nextAvailableDay = !selectedCalDay?.availableCount
+    ? calendarDays.find(day => day.dateIso >= todayIso && day.availableCount > 0)
+    : undefined;
+
   const [visibleMonth,setMonth]=useState(selectedDateIso.slice(0,7));
   useEffect(()=>setMonth(selectedDateIso.slice(0,7)),[selectedDateIso]);
   const firstMonth=calendarDays[0]?.dateIso.slice(0,7)??todayIso.slice(0,7);
@@ -119,6 +123,7 @@ export function AvailabilityCalendarPicker({
                 </span>
               </div>
 
+              {nextAvailableDay&&!bookingsLoading&&!bookingsError&&<Button variant="secondary" onClick={()=>onSelectDate(nextAvailableDay.dateIso)}>{tx('bookingExperience.firstDay',{date:nextAvailableDay.longLabel})}</Button>}
             </div>
 
             {/* Weekday Header Row */}

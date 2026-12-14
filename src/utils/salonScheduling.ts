@@ -35,8 +35,8 @@ export const STAFF_WEEK_DAYS: Array<{
 
 const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function isValidTimeHHMM(value: string): boolean {
-  return TIME_HHMM_REGEX.test(value.trim());
+export function isValidTimeHHMM(value: unknown): value is string {
+  return typeof value === 'string' && TIME_HHMM_REGEX.test(value.trim());
 }
 
 export function timeToMinutes(value: string): number {

@@ -12,17 +12,28 @@ export function MotionEnhancer(){
   useSiteLanguage();
  const reduced=useMotionPreference();const progressRef=useRef<HTMLDivElement>(null);
  const [back,setBack]=useState(false),[toast,setToast]=useState('');
- const backRef=useRef(false),scrolled=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const backRef=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>{
-  let frame=0;
-  const update=()=>{frame=0;const value=window.scrollY,max=document.documentElement.scrollHeight-window.innerHeight;const ratio=max>0?Math.max(0,Math.min(1,value/max)):0;if(progressRef.current)progressRef.current.style.transform=`scaleX(${ratio})`;
+  let frame=0, max=0, measure=true, previousRatio=-1;
+  const update=()=>{
+   frame=0;
+   if(measure){max=document.documentElement.scrollHeight-window.innerHeight;measure=false;}
+   const value=window.scrollY;
+   const ratio=max>0?Math.max(0,Math.min(1,value/max)):0;
+   if(ratio!==previousRatio&&progressRef.current){
+    progressRef.current.style.transform=`scaleX(${ratio})`;
+    previousRatio=ratio;
+   }
    const next=value>600;if(backRef.current!==next){backRef.current=next;setBack(next);}
-   const header=value>24;if(scrolled.current!==header){scrolled.current=header;document.querySelector('.sb-app-shell > header:not([data-scroll-owned])')?.classList.toggle('sb-nav-scrolled',header);}
   };
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
-  update();window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
-  const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(schedule):null;const root=document.querySelector('.sb-app-shell');if(root)observer?.observe(root);
-  return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
+  const invalidate=()=>{measure=true;schedule();};
+  const root=document.querySelector('.sb-app-shell');
+  const observer=root&&typeof ResizeObserver!=='undefined'?new ResizeObserver(invalidate):null;
+  if(root&&observer)observer.observe(root);
+  const onScroll=observer?schedule:invalidate;
+  update();window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',invalidate);
+  return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',invalidate);};
  },[]);
  useEffect(()=>{const receive=(event:Event)=>{const value=(event as CustomEvent).detail;if(typeof value!=='string')return;setToast(value.slice(0,180));if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3000);};window.addEventListener('sb-toast',receive);return()=>{window.removeEventListener('sb-toast',receive);if(toastTimer.current)clearTimeout(toastTimer.current);};},[]);
  useEffect(()=>{

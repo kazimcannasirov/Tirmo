@@ -163,10 +163,12 @@ export function parseHashToAppView(hash: string): AppView {
       const staff = params.get('usta');
       const service = params.get('xidmet');
       const date = params.get('tarix');
+      const time = params.get('saat');
       if (slug) return {name:'profile',salonSlug:slug,
         ...(staff?{initialStaffId:staff}:{}),
         ...(service?{initialServiceId:service}:{}),
-        ...(date?{initialDateIso:date}:{})};
+        ...(date?{initialDateIso:date}:{}),
+        ...(service&&date&&time&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)?{initialTime:time}:{})};
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
     }
@@ -189,6 +191,7 @@ export function appViewToHash(view: AppView): string {
         view.initialStaffId && `usta=${encodeURIComponent(view.initialStaffId)}`,
         view.initialServiceId && `xidmet=${encodeURIComponent(view.initialServiceId)}`,
         view.initialDateIso && view.initialServiceId && `tarix=${encodeURIComponent(view.initialDateIso)}`,
+        view.initialServiceId && view.initialDateIso && view.initialTime && 'saat='+encodeURIComponent(view.initialTime),
       ].filter(Boolean).join('&');
       return `#salon/${encodeURIComponent(view.salonSlug)}${params?`?${params}`:''}`;
     }

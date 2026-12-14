@@ -281,7 +281,7 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-welcome-browse{--btn-bg:var(--c
 .sk-welcome-links{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:24px;padding-top:16px;}
 html[lang] .sb-app-shell[data-layout=sketch] .sk-welcome-links .sb-ui-button{--btn-bg:transparent;--btn-border:transparent;border:0;background:transparent;padding-inline:0;font-size:13px;border-radius:4px;}
 @media(max-width:767px){.sk-auth-page:has(.sk-welcome-account) .sk-access-message{display:none;}.sk-auth-card:has(>.sk-welcome-account){padding:22px 18px;}.sb-app-shell[data-layout=sketch] .sk-welcome-account h2{font-size:21px;}.sk-welcome-account>header{gap:12px;}.sk-welcome-avatar{width:56px;height:56px;font-size:21px;}.sk-welcome-description{font-size:14px;margin-top:20px;}}
-/* Approved route-loading screen: a rotating ring around a stationary brand mark. */
+/* The loading ring surrounds the opening and closing brand mark. */
 .sb-app-shell:has(.sk-route-loader){padding-bottom:0;background:var(--bg);}
 .sb-app-shell:has(.sk-route-loader)>.sb-closing-footer,.sb-app-shell:has(.sk-route-loader)>.sb-customer-bottom-nav{display:none;}
 .sb-app-shell:has(.sk-route-loader)>main{padding:0;margin:0;min-height:calc(100svh - var(--sk-nav-height,68px));}
@@ -289,9 +289,15 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-welcome-links .sb-ui-button{--b
 .sk-route-loader-content{display:grid;justify-items:center;gap:18px;text-align:center;}
 .sk-route-loader-symbol{position:relative;display:grid;place-items:center;width:56px;height:56px;}
 .sk-route-loader-ring{position:absolute;inset:0;display:block;border:3px solid rgb(44 76 59 / .18);border-top-color:var(--accent);border-radius:50%;animation:tirmo-route-loading 1.4s var(--motion-ease,cubic-bezier(.22,1,.36,1)) infinite;}
+.sk-route-loader-mark{--loader-mark:url('/brand/tirmo-mark.svg');position:relative;width:19px;height:22px;perspective:48px;}
+html[data-theme=dark] .sk-route-loader-mark{--loader-mark:url('/brand/tirmo-mark-light.svg');}
+.sk-route-loader-door{position:absolute;inset-block:0;width:50%;background:var(--loader-mark) no-repeat;background-size:200% 100%;backface-visibility:hidden;animation:tirmo-route-door 1.4s ease-in-out infinite;}
+.sk-route-loader-door.is-left{left:0;background-position:left center;transform-origin:left center;--loader-door-turn:-66deg;}
+.sk-route-loader-door.is-right{right:0;background-position:right center;transform-origin:right center;--loader-door-turn:66deg;}
 .sk-route-loader-content>p{font-size:14px;font-weight:400;line-height:1.6;margin:0;}
 @keyframes tirmo-route-loading{to{transform:rotate(360deg);}}
-@media(prefers-reduced-motion:reduce){.sk-route-loader-ring{animation:none;}}
+@keyframes tirmo-route-door{0%,100%{transform:rotateY(0);}50%{transform:rotateY(var(--loader-door-turn));}}
+@media(prefers-reduced-motion:reduce){.sk-route-loader-ring,.sk-route-loader-door{animation:none;}}
 
 .sb-app-shell:has(.sk-route-loader)>.sb-navhero{display:block!important;}
 /* Approved discovery/agenda sketches. Richness comes from the appointment content. */
@@ -500,4 +506,84 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
   .sk-owner-sidebar.is-open {
     max-width: calc(100vw - 32px);
   }
+}
+
+.sk-social-sign-in {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-block: 14px;
+}
+
+.sk-social-sign-in .sb-ui-button {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.sk-social-sign-in .sb-ui-button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.sk-social-sign-in .sb-ui-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.tirmo-verification-dialog {
+  inset: 0;
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(20px, 5vw, 32px);
+  overflow: auto;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 24px 70px rgb(0 0 0 / .24);
+  text-align: center;
+}
+
+.tirmo-verification-dialog::backdrop {
+  background: rgb(12 23 17 / .53);
+  backdrop-filter: blur(7px);
+}
+
+.tirmo-verification-dialog .tirmo-verification-back {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+}
+
+.tirmo-verification-icon {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  place-items: center;
+  border-radius: 20px;
+  color: var(--accent);
+  background: var(--bg-sand);
+}
+
+.tirmo-verification-dialog > p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tirmo-verification-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
 }

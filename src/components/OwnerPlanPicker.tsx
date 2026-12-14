@@ -8,6 +8,14 @@ import { tx } from '../i18n/core';
 import { useSiteLanguage } from '../i18n/react';
 import './owner-plan-picker.css';
 
+const setupSteps = ['planStep','accountStep','salonStep','reviewStep'] as const;
+
+export function OwnerSetupProgress({step}:{step:typeof setupSteps[number]}) {
+  return <ol className="tirmo-owner-setup-progress" aria-label={tx('bookingExperience.ownerSteps')}>
+    {setupSteps.map(key=><li key={key} aria-current={step===key?'step':undefined}>{tx('bookingExperience.'+key)}</li>)}
+  </ol>;
+}
+
 export function OwnerPlanPicker({onSelect,onBack}:{onSelect:(plan:OwnerPlan)=>void;onBack:()=>void}) {
   useSiteLanguage();
   const cardDemoEnabled=import.meta.env.DEV || import.meta.env.VITE_ENABLE_CARD_DEMO==='true';
@@ -17,6 +25,7 @@ export function OwnerPlanPicker({onSelect,onBack}:{onSelect:(plan:OwnerPlan)=>vo
 
   return (
     <section className="sk-page owner-plan-picker mx-auto space-y-5" aria-labelledby="owner-plan-title">
+      <OwnerSetupProgress step="planStep"/>
       <h1 id="owner-plan-title">{tx('ownerPlans.title')}</h1>
       <p>{tx('ownerPlans.trial',{days:TRIAL_DAYS})}</p>
       <div className="owner-plan-layout">

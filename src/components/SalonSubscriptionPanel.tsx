@@ -52,7 +52,7 @@ export function SalonSubscriptionPanel({salonId,admin=false,approved=true,onMana
       <h2>{tx(title,{days})}</h2>
       <p>{plan} · {tx('ownerPlans.plannedPrice',{price})}</p>
       {state.accessUntil>0&&<p>{tx('ownerReminder.endsAt',{date:date(state.accessUntil)})}</p>}
-      <p>{tx('mySalons.mcedc21d233')}</p>
+      {state.status==='expired'&&<p>{tx('mySalons.mcedc21d233')}</p>}
     </div>
     <Button variant="secondary" onClick={onManage}>{tx('ownerReminder.manage')}</Button>
   </section>;

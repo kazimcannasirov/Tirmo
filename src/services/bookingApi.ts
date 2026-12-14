@@ -20,7 +20,7 @@ export async function fetchSalonBookingStatus(salonId: string): Promise<boolean 
     return null;
   }
 }
-export async function callBookingApi<T>(route: 'create' | 'status' | 'reschedule' | 'reschedule-options' | 'manual-create' | 'manual-options' | 'salon-approval' | 'salon-access' | 'salon-trial' | 'payment-create' | 'payment-check' | 'waitlist' | 'customer-rating' | 'salon-review', data: unknown): Promise<T> {
+export async function callBookingApi<T>(route: 'create' | 'status' | 'reschedule' | 'reschedule-options' | 'manual-create' | 'manual-options' | 'block-time' | 'salon-approval' | 'salon-access' | 'salon-trial' | 'payment-create' | 'payment-check' | 'waitlist' | 'customer-rating' | 'salon-review', data: unknown): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new BookingApiError(tx("booking.m9f3a3be8fb"),'booking/unauthenticated');
   const token = await user.getIdToken();

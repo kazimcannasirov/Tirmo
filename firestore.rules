@@ -167,6 +167,12 @@ service cloud.firestore {
         isBookingBackend() && isValidId(salonId) &&
         changed.hasOnly(['approvalStatus','updatedAt']) &&
         data.approvalStatus in ['approved','rejected'] && data.updatedAt == request.time
+      ) || (
+        isBookingBackend() && isValidId(salonId) &&
+        before.approvalStatus == 'approved' &&
+        changed.hasOnly(['staff','updatedAt']) && changed.hasAny(['staff']) &&
+        data.staff is list && data.staff.size() == before.staff.size() &&
+        data.updatedAt == request.time
       );
     }
 
@@ -313,6 +319,13 @@ service cloud.firestore {
 
     // A server-only per-salon/day revision makes legacy query reads safe
     // across concurrent booking creates and cancellations. Created lazily.
+    match /bookingWaitlists/{userId} {
+      allow get: if isBookingBackend() && isValidId(userId);
+      allow create, update: if isBookingBackend() && isValidId(userId) &&
+        request.resource.data.keys().hasOnly(['entries']) &&
+        request.resource.data.entries is list && request.resource.data.entries.size() <= 12;
+    }
+
     match /bookingDays/{dayId} {
       allow read, write: if isBookingBackend();
     }

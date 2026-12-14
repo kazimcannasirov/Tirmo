@@ -5,11 +5,16 @@ import type {Salon} from '../types/salon';
 import {tx} from '../i18n/core';
 import {useSiteLanguage} from '../i18n/react';
 import {canShareSalon,salonShareUrl,shareAddressKind,salonQrFilename} from '../utils/salonSharing';
-interface Props {salon:Pick<Salon,'name'|'slug'|'isDemo'|'approvalStatus'>}
+interface Props {salon:Pick<Salon,'name'|'slug'|'isDemo'|'approvalStatus'|'staff'|'services'>}
 export function SalonSharePanel({salon}:Props){
  useSiteLanguage();const id=useId(),[open,setOpen]=useState(false),[copied,setCopied]=useState(false),[qr,setQr]=useState(''),[qrFailed,setQrFailed]=useState(false),[error,setError]=useState<'copyError'|'qrError'|'shareError'|null>(null),[sharing,setSharing]=useState(false),[retry,setRetry]=useState(0);
  const input=useRef<HTMLInputElement>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),generation=useRef(0);
- let url='';try{url=salonShareUrl(window.location.href,salon.slug);}catch{/* Display a local translated error. */}
+ const [target,setTarget]=useState('');
+ const staff=salon.staff.filter(member=>member.isActive!==false);
+ const services=salon.services.filter(service=>service.isActive!==false);
+ const staffId=staff.find(member=>'staff:'+member.id===target)?.id;
+ const serviceId=services.find(service=>'service:'+service.id===target)?.id;
+ let url='';try{url=salonShareUrl(window.location.href,salon.slug,{initialStaffId:staffId,initialServiceId:serviceId});}catch{/* Display a local translated error. */}
  const eligible=canShareSalon(salon),kind=url?shareAddressKind(url):'local';
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
  useEffect(()=>{if(!open||!eligible||!url)return;const version=++generation.current;let live=true;setQr('');setQrFailed(false);setError(old=>old==='qrError'?null:old);
@@ -25,9 +30,17 @@ export function SalonSharePanel({salon}:Props){
   <Button variant="secondary" type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(v=>!v)} className="flex items-center justify-between gap-3 w-full text-left"><span className="inline-flex items-center gap-2 min-w-0"><Share2 size={17} aria-hidden="true"/>{tx('mySalons.share.title')}</span>{open?<X size={17} aria-hidden="true"/>:<LinkIcon size={17} aria-hidden="true"/>}</Button>
   {open&&<div id={id} className="p-4 pt-0 space-y-4 min-w-0">
    {!eligible?<p className="text-sm text-[color:var(--sb-muted)]">{tx('mySalons.share.approval')}</p>:!url?<p role="alert" className="text-sm text-[color:var(--sb-error)]">{tx('mySalons.share.urlError')}</p>:<>
+    <label className="block text-sm">{tx('quickBooking.shareTarget')}
+     <select value={staffId||serviceId?target:''} onChange={event=>setTarget(event.target.value)} className="block w-full min-h-11 mt-1 px-3 bg-[var(--sb-bg)] border border-[color:var(--sb-border)] rounded-xl">
+      <option value="">{tx('quickBooking.entireSalon')}</option>
+      <optgroup label={tx('staffPublic.team')}>{staff.map(member=><option key={member.id} value={'staff:'+member.id}>{member.fullName}</option>)}</optgroup>
+      <optgroup label={tx('sketch.service')}>{services.map(service=><option key={service.id} value={'service:'+service.id}>{service.name}</option>)}</optgroup>
+     </select>
+    </label>
     <label className="block text-xs text-[color:var(--sb-muted)]" htmlFor={id+'-link'}>{tx('mySalons.share.link')}</label>
     <input ref={input} id={id+'-link'} aria-label={tx('mySalons.share.link')} type="text" readOnly dir="ltr" value={url} onFocus={e=>e.currentTarget.select()} className="block w-full min-w-0 min-h-11 px-3 py-2 rounded-xl border border-[color:var(--sb-border)] bg-[var(--sb-bg)] text-base sm:text-sm text-[color:var(--sb-ink)]"/>
     {kind!=='public'&&<p className="text-xs leading-relaxed text-[color:var(--sb-muted)]">{tx('mySalons.share.'+(kind==='local'?'local':'temporary'))}</p>}
+    <p className="text-xs text-[color:var(--sb-muted)]">{tx('quickBooking.instagramHint')}</p>
     <div className="flex flex-wrap gap-2">
      <Button variant="primary" type="button" onClick={()=>void copy()} className="sb-button-primary inline-flex gap-2 items-center">{copied?<Check size={16} aria-hidden="true"/>:<Copy size={16} aria-hidden="true"/>}{tx('mySalons.share.'+(copied?'copied':'copy'))}</Button>
      <Button variant="secondary" as={"a"} className="sb-button-outline inline-flex items-center" href={'https://wa.me/?text='+encodeURIComponent(tx('mySalons.share.message',{name:salon.name})+'\n'+url)} target="_blank" rel="noopener noreferrer">{tx('mySalons.share.whatsapp')}</Button>

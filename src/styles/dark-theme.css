@@ -95,3 +95,31 @@ html[data-theme="dark"] .sb-app-shell[data-design="forest"] :is(
   color: #fff;
   border-color: var(--dark-accent-fill);
 }
+
+/* Keep pressed controls on the same palette as their resting surface. */
+html[lang] .sb-app-shell[data-design="forest"] :is(
+  .sb-ui-button[data-variant="secondary"],
+  .sb-ui-button[data-variant="ghost"],
+  .tirmo-mega-nav > details > summary,
+  .sk-auth-tabs button
+):active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--bg-sand);
+  color: var(--text);
+}
+
+html[lang] .sb-app-shell[data-design="forest"] .sb-ui-button[data-variant="primary"]:not([data-inverse]):active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: color-mix(in srgb, var(--btn-bg, var(--accent)) 82%, black);
+  border-color: color-mix(in srgb, var(--btn-bg, var(--accent)) 82%, black);
+  color: #fff;
+}
+
+html[data-theme="dark"][lang] .sb-app-shell[data-layout="sketch"] .sb-desktop-login > .sb-ui-button:not(:disabled) {
+  background-color: var(--card);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-theme="dark"][lang] .sb-app-shell[data-layout="sketch"] .sb-desktop-login > .sb-ui-button:is(:hover, :active):not(:disabled) {
+  background-color: var(--bg-sand);
+  border-color: var(--line);
+}

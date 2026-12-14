@@ -9,6 +9,8 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const projectId = 'demo-salonbook-security';
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.GCLOUD_PROJECT !== projectId) throw new Error('Only isolated demo emulators are allowed.');
+const authOrigin = 'http://' + process.env.FIREBASE_AUTH_EMULATOR_HOST;
+const firestoreOrigin = new URL('http://' + process.env.FIRESTORE_EMULATOR_HOST);
 const databaseId = JSON.parse(readFileSync(new URL('../firebase-applet-config.json', import.meta.url))).firestoreDatabaseId;
 initializeApp({ projectId });
 const db = getFirestore(databaseId);
@@ -39,7 +41,7 @@ async function login(name, verified=true) {
  const email = `${name}-${randomUUID()}@example.com`;
  const u = await auth.createUser({email,password:'test-password-123',emailVerified:verified});
  await db.doc('users/'+u.uid).set({uid:u.uid,displayName:name,email,phone:'',photoURL:'',role:name==='owner'?'salon_owner':'customer',createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
- const r = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password:'test-password-123',returnSecureToken:true})});
+ const r = await fetch(authOrigin + '/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password:'test-password-123',returnSecureToken:true})});
  const data = await r.json(); assert.ok(data.idToken,JSON.stringify(data));
  return {uid:u.uid,token:data.idToken};
 }
@@ -52,7 +54,7 @@ function input(extra={}) {return {requestId:randomUUID(),salonId:'salon',custome
 async function success(data, user) {const r=await call('createBooking',data,user); assert.equal(r.status,200,JSON.stringify(r));return r.result;}
 async function denied(data,user) {const r=await call('createBooking',data,user);assert.ok(r.error,JSON.stringify(r));return r;}
 async function direct(path, method, fields, user=users.customer) {
- const r=await fetch(`http://127.0.0.1:8080/v1/projects/${projectId}/databases/${databaseId}/documents/${path}`,{method,headers:{'content-type':'application/json',authorization:`Bearer ${user.token}`},...(fields?{body:JSON.stringify({fields})}:{})});
+ const r=await fetch(`${firestoreOrigin.origin}/v1/projects/${projectId}/databases/${databaseId}/documents/${path}`,{method,headers:{'content-type':'application/json',authorization:`Bearer ${user.token}`},...(fields?{body:JSON.stringify({fields})}:{})});
  return {status:r.status,body:await r.text()};
 }
 before(async()=>{
@@ -69,7 +71,7 @@ before(async()=>{
   if(req.url.includes(':beginTransaction')||req.url.includes(':rollback')){
    blockedTransactionCalls++;res.writeHead(403,{'content-type':'application/json'});res.end(JSON.stringify({error:{status:'PERMISSION_DENIED',message:'IAM-only endpoint blocked by test proxy'}}));return;
   }
-  const remote=http.request({hostname:'127.0.0.1',port:8080,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:8080'}},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
+  const remote=http.request({hostname:firestoreOrigin.hostname,port:Number(firestoreOrigin.port),path:req.url,method:req.method,headers:{...req.headers,host:firestoreOrigin.host}},up=>{res.writeHead(up.statusCode,up.headers);up.pipe(res);});
   remote.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(remote);
  });
  await new Promise(r=>firestoreProxy.listen(0,'127.0.0.1',r));proxyPort=firestoreProxy.address().port;
@@ -126,8 +128,8 @@ test('owner can edit embedded arrays, while another customer cannot',async()=>{
  const {getAuth:clientAuth,connectAuthEmulator,signInWithCustomToken}=await import('firebase/auth');
  const {getFirestore:clientDb,connectFirestoreEmulator,doc,setDoc,updateDoc,serverTimestamp}=await import('firebase/firestore');
  const app=clientApp({apiKey:'fake-key',projectId},'regression');
- const a=clientAuth(app);connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});
- const f=clientDb(app,databaseId);connectFirestoreEmulator(f,'127.0.0.1',8080);
+ const a=clientAuth(app);connectAuthEmulator(a,authOrigin,{disableWarnings:true});
+ const f=clientDb(app,databaseId);connectFirestoreEmulator(f,firestoreOrigin.hostname,Number(firestoreOrigin.port));
  await signInWithCustomToken(a,await auth.createCustomToken(users.owner.uid));
  const services=s.data().services.map(v=>v.id==='srv'?{...v,priceAzn:55}:v);
  const staff=s.data().staff.map(v=>v.id==='staff'?{...v,fullName:'Yeni Usta Adı'}:v);
@@ -271,7 +273,7 @@ test('dated staff time off: owner saves embedded restrictions; create and resche
  const {getFirestore:clientDb,connectFirestoreEmulator,doc,updateDoc,serverTimestamp}=await import('firebase/firestore');
  const app=clientApp({apiKey:'fake-key',projectId},'timeoff-owner');
  try {
- const a=clientAuth(app);connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,'127.0.0.1',8080);
+ const a=clientAuth(app);connectAuthEmulator(a,authOrigin,{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,firestoreOrigin.hostname,Number(firestoreOrigin.port));
  await signInWithCustomToken(a,await auth.createCustomToken(users.owner.uid));
  s.staff[0].timeOff=[{id:'part',date,allDay:false,startTime:'16:00',endTime:'17:00'},{id:'day',date:date2,allDay:true,startTime:'00:00',endTime:'23:59'},{id:'existing',date,allDay:false,startTime:'10:00',endTime:'11:00'}];
  await updateDoc(doc(f,'salons/'+id),{staff:s.staff,updatedAt:serverTimestamp()});
@@ -300,7 +302,7 @@ test('cancellation policy: owner can save supported values, forged and stale con
  const {getFirestore:clientDb,connectFirestoreEmulator,doc,updateDoc,serverTimestamp}=await import('firebase/firestore');
  const app=clientApp({apiKey:'fake-key',projectId},'policy-owner');
  try{
- const a=clientAuth(app);connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,'127.0.0.1',8080);
+ const a=clientAuth(app);connectAuthEmulator(a,authOrigin,{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,firestoreOrigin.hostname,Number(firestoreOrigin.port));
  await signInWithCustomToken(a,await auth.createCustomToken(users.owner.uid));
  for(const hours of [0,1,2,6,24]) await updateDoc(doc(f,'salons/'+id),{cancellationNoticeHours:hours,updatedAt:serverTimestamp()});
  for(const value of [-1,3,'2',null]) await assert.rejects(updateDoc(doc(f,'salons/'+id),{cancellationNoticeHours:value,updatedAt:serverTimestamp()}));
@@ -600,7 +602,7 @@ test('salon photos: only verified owner writes; approved images public; pending 
  const {initializeApp:clientApp,deleteApp}=await import('firebase/app');
  const {getAuth:clientAuth,connectAuthEmulator,signInWithCustomToken}=await import('firebase/auth');
  const {getFirestore:clientDb,connectFirestoreEmulator,doc,setDoc,getDoc,deleteDoc,serverTimestamp}=await import('firebase/firestore');
- const app=clientApp({apiKey:'fake-key',projectId},'media-security');const a=clientAuth(app);connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,'127.0.0.1',8080);
+ const app=clientApp({apiKey:'fake-key',projectId},'media-security');const a=clientAuth(app);connectAuthEmulator(a,authOrigin,{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,firestoreOrigin.hostname,Number(firestoreOrigin.port));
  const id='media-security';await db.doc('salons/'+id).set(salon(id,users.owner.uid));const ref=doc(f,'salonMedia/'+id+'/photos/cover');const payload=()=>({src:'data:image/webp;base64,UklGRg==',updatedAt:serverTimestamp()});
  try {
   await signInWithCustomToken(a,await auth.createCustomToken(users.owner.uid));await setDoc(ref,payload());
@@ -617,7 +619,7 @@ test('catalog categories: bounded whitelist, legacy documents, unisex and owner 
  const {initializeApp:clientApp,deleteApp}=await import('firebase/app');
  const {getAuth:clientAuth,connectAuthEmulator,signInWithCustomToken}=await import('firebase/auth');
  const {getFirestore:clientDb,connectFirestoreEmulator,doc,setDoc,updateDoc,getDoc,serverTimestamp}=await import('firebase/firestore');
- const app=clientApp({apiKey:'fake-key',projectId},'category-security');const a=clientAuth(app);connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,'127.0.0.1',8080);
+ const app=clientApp({apiKey:'fake-key',projectId},'category-security');const a=clientAuth(app);connectAuthEmulator(a,authOrigin,{disableWarnings:true});const f=clientDb(app,databaseId);connectFirestoreEmulator(f,firestoreOrigin.hostname,Number(firestoreOrigin.port));
  const id='category-security';await seedSalon(id,salon(id,users.owner.uid));const ref=doc(f,'salons/'+id);
  try{
   await signInWithCustomToken(a,await auth.createCustomToken(users.owner.uid));assert.equal((await getDoc(ref)).data().category,'barber');
@@ -719,6 +721,28 @@ test('public catalog availability returns the earliest bookable time without boo
  assert.deepEqual((await request('tomorrow',[id])).data.slots,[{salonId:id,time:'10:00',serviceId:'srv',serviceName:'Saç kəsimi'}]);
  assert.equal((await call('updateBookingStatus',{bookingId:booked.id,status:'cancelled'},users.owner)).status,200);
  assert.equal((await request('tomorrow',[id])).data.slots[0].time,'09:00');
+});
+
+test('owner time block is authorized, blocks a booking, and preserves existing bookings',async()=>{
+ const salonId='owner-quick-block';
+ await seedSalon(salonId,freshSalon(salonId));
+ const details={salonId,staffId:'staff',requestId:randomUUID(),date,startTime:'09:00',endTime:'10:00'};
+ const block=async(data,user)=>{
+  const response=await fetch('http://127.0.0.1:'+apiPort+'/api/booking/block-time',{
+   method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+user.token},
+   body:JSON.stringify({data}),
+  });
+  return {status:response.status,...await response.json()};
+ };
+ assert.equal((await block(details,users.other)).status,403);
+ const first=await block(details,users.owner);
+ assert.equal(first.status,200,JSON.stringify(first));
+ assert.deepEqual(await block(details,users.owner),first);
+ assert.equal((await block({...details,requestId:randomUUID()},users.owner)).status,409);
+ await denied(input({salonId,appointmentTime:'09:00'}));
+ const booking=await success(input({salonId,appointmentTime:'10:00'}));
+ assert.equal((await block({...details,requestId:randomUUID(),startTime:'10:30',endTime:'11:30'},users.owner)).status,409);
+ assert.equal((await db.doc('bookings/'+booking.id).get()).data().appointmentTime,'10:00');
 });
 
 test('waitlist tracks a cancellation only for its signed-in watcher and verifies the released slot',async()=>{

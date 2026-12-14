@@ -1,4 +1,4 @@
-import {TirmoEntrance} from './components/TirmoEntrance';
+import {shouldShowTirmoEntrance, TirmoEntrance} from './components/TirmoEntrance';
 import {OwnerWelcomePage} from './components/OwnerWelcomePage';
 import {FavoriteSalonsPage} from './components/FavoriteSalonsPage';
 import {Button} from './components/ui/Button.jsx';
@@ -58,6 +58,10 @@ function SalonBookShell() {
       ? parseHashToAppView(window.location.hash)
       : { name: 'home' }
   );
+  const [entrancePending, setEntrancePending] = useState(() =>
+    currentView.name === 'home' && shouldShowTirmoEntrance()
+  );
+  const showEntrance = entrancePending && currentView.name === 'home';
   const [navigationEpoch, setNavigationEpoch] = useState(0);
   const [filters, setFilters] = useState<SalonFilterState>(DEFAULT_FILTERS);
 
@@ -71,6 +75,7 @@ function SalonBookShell() {
 
   useEffect(() => {
     const onHashChange = () => {
+      setEntrancePending(false);
       setCurrentView(parseHashToAppView(window.location.hash));
     };
     window.addEventListener('hashchange', onHashChange);
@@ -118,7 +123,9 @@ function SalonBookShell() {
     (!profileLoading&&!profileError&&customerProfile?.uid===user.uid&&customerProfile?.role==='salon_owner')||
     ownerSalons.some(salon=>salon.ownerUid===user.uid&&!salon.isDemo)
   ));
-  const customerWorkspace=Boolean(user&&customerProfile?.uid===user.uid&&customerProfile.role==='customer'&&!isAdmin&&['directory','profile','favorites','customerProfile','account','about'].includes(currentView.name));
+  // Guests get the same always-visible bottom navigation as signed-in customers,
+  // so no core destination is hidden behind the hamburger menu.
+  const customerWorkspace=!showOwner&&!isAdmin&&['home','directory','profile','favorites','customerProfile','account','about','login'].includes(currentView.name);
 
   const handleOpenSalon = useCallback((slug: string) => {
     handleNavigate({ name: 'profile', salonSlug: slug });
@@ -134,10 +141,13 @@ function SalonBookShell() {
   const activeSalon = matchedSalon;
 
   return (
-    <div data-design="forest" data-layout="sketch" data-view={currentView.name} data-customer-navigation={customerWorkspace} className="sb-app-shell min-h-screen flex flex-col">
+    <div data-design="forest" data-layout="sketch" data-view={showEntrance ? 'directory' : currentView.name} data-customer-navigation={customerWorkspace} className="sb-app-shell min-h-screen flex flex-col">
       <SmoothScroll />
       <MotionEnhancer />
-      <TirmoEntrance />
+      {showEntrance && <TirmoEntrance onDismiss={() => setEntrancePending(false)}
+        name={user ? (customerProfile?.uid === user.uid ? customerProfile.displayName.trim() : '') || user.displayName?.trim() : undefined}
+        onBrowse={() => handleNavigate({name: 'directory'})}
+        onLogin={authReady && !user ? () => handleNavigate({name: 'login'}) : undefined} />}
       <Navbar showOwner={showOwner} currentView={currentView} onNavigate={handleNavigate} />
 
       <main className="flex-1 sb-page-transition" key={appViewToHash(currentView)}>
@@ -148,7 +158,7 @@ function SalonBookShell() {
         <RouteScrollReset routeKey={appViewToHash(currentView) + ':' + navigationEpoch} />
         <RouteTransition key={appViewToHash(currentView)} />
         {currentView.name === 'uiKit' && <UiKitPage/>}
-        {currentView.name === 'home' && (
+        {currentView.name === 'home' && !showEntrance && (
           <HomePage showOwner={showOwner}
             approvedSalonsLoading={approvedSalonsLoading}
             approvedSalonsError={approvedSalonsError}
@@ -160,7 +170,7 @@ function SalonBookShell() {
           />
         )}
 
-        {currentView.name === 'directory' && (
+        {(showEntrance || currentView.name === 'directory') && (
           <DirectoryPage
             approvedSalons={publicSalons}
             approvedSalonsLoading={approvedSalonsLoading}
@@ -210,10 +220,11 @@ function SalonBookShell() {
 
         {currentView.name === 'profile' && activeSalon && (
           <SalonProfilePage
-            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso,currentView.initialStaffId,currentView.initialServiceId])}
+            key={JSON.stringify([activeSalon.id,currentView.repeat?.id,currentView.initialDateIso,currentView.initialTime,currentView.initialStaffId,currentView.initialServiceId])}
             salon={activeSalon}
             repeat={currentView.repeat}
             initialDateIso={currentView.initialDateIso}
+            initialTime={currentView.initialTime}
             initialStaffId={currentView.initialStaffId}
             initialServiceId={currentView.initialServiceId}
             approvedSalons={publicSalons}
@@ -262,7 +273,7 @@ function SalonBookShell() {
       </main>
 
       <Footer showOwner={showOwner} onNavigate={handleNavigate} />
-      {customerWorkspace&&<CustomerNavigation currentView={currentView} onNavigate={handleNavigate}/>}
+      {customerWorkspace&&<CustomerNavigation currentView={currentView} onNavigate={handleNavigate} guest={!user}/>}
       <ChatWidgetLauncher showOwner={showOwner} currentView={currentView} onNavigate={handleNavigate} scope={user?.uid ?? 'guest'} />
     </div>
   );

@@ -19,7 +19,11 @@ export function SmoothScroll(){
    const wake=()=>{if(!frame)frame=requestAnimationFrame(tick);};
    const tick=(time:number)=>{frame=0;lenis.raf(time);if(lenis.isScrolling==='smooth')wake();};
    const offVirtual=lenis.on('virtual-scroll',wake);const offScroll=lenis.on('scroll',()=>{if(lenis.isScrolling==='smooth')wake();});
-   const stopForControl=(event:Event)=>{if(event.target instanceof Element&&event.target.closest('button,a,input,textarea,select,[role="tab"]'))lenis.scrollTo(window.scrollY,{immediate:true,force:true});};
+   const stopForControl=(event:Event)=>{
+    if(lenis.isScrolling==='smooth'&&event.target instanceof Element&&event.target.closest('button,a,input,textarea,select,[role="tab"]')){
+     lenis.scrollTo(window.scrollY,{immediate:true,force:true});
+    }
+   };
    window.addEventListener('pointerdown',stopForControl,{passive:true});window.addEventListener('focusin',stopForControl);
    attachScrollController(lenis,wake);
    clean=()=>{window.removeEventListener('pointerdown',stopForControl);window.removeEventListener('focusin',stopForControl);cancelAnimationFrame(frame);offVirtual();offScroll();attachScrollController(null);lenis.destroy();};

@@ -121,6 +121,9 @@ test('hash routing helpers map views symmetrically', () => {
   assert.deepEqual(parseHashToAppView(appViewToHash(staffView)),staffView);
   const bookStaff = {name:'profile',salonSlug:'aslan',initialStaffId:'usta-2'} as const;
   assert.deepEqual(parseHashToAppView(appViewToHash(bookStaff)),bookStaff);
+  const slotView = {name:'profile',salonSlug:'aslan',initialServiceId:'haircut',initialDateIso:'2026-12-14',initialTime:'14:30'} as const;
+  assert.deepEqual(parseHashToAppView(appViewToHash(slotView)),slotView);
+  assert.equal('initialTime' in parseHashToAppView('#salon/aslan?xidmet=haircut&tarix=2026-12-14&saat=25:30'),false);
   assert.deepEqual(parseHashToAppView('#usta/%/a'),{name:'home'});
   assert.deepEqual(parseHashToAppView('#daxil-ol'), { name: 'login' });
   assert.deepEqual(parseHashToAppView('#salon/%'), { name: 'home' });
