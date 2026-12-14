@@ -61,7 +61,7 @@ function DiscoveryCard({salon,onOpenSalon,nextSlot}:Pick<Props,'salon'|'onOpenSa
     {!salon.isDemo&&<span>{salon.reviewCount>0?<><ScoreBadge score={reputationScore(salon.rating)}/> ({formatNumber(salon.reviewCount)})</>:tx('bookingExperience.noReviews')}</span>}
    </div>
    <h2><a href={profileHref}>{salon.name}</a></h2>
-   <p>{[systemText(salon.city),salon.district].filter(Boolean).join(' · ')}</p>
+   <p>{[...new Set([systemText(salon.city),salon.district].map(part=>part.trim()).filter(Boolean))].join(' · ')}</p>
    {(!nextSlotHref||accepting===false)&&(service||salon.startingPriceAzn>0)&&<div className="tirmo-discovery-card-service">
     {service&&<span>{service.name}</span>}
     {salon.startingPriceAzn>0&&<strong>{tx('salon.cardStartingPrice',{price:formatPriceAzn(salon.startingPriceAzn)})}</strong>}

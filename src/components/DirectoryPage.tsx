@@ -1,6 +1,6 @@
 import {SalonPagination,useSalonPage} from './SalonPagination';
 import {useDeferredValue,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
-import {Bookmark,Search,MapPin,RotateCcw,Store,ChevronDown,X} from 'lucide-react';
+import {Bookmark,Search,MapPin,RotateCcw,Store,ChevronDown,SlidersHorizontal,X} from 'lucide-react';
 import {Button} from './ui/Button.jsx';
 import {DirectorySortDropdown} from './DirectorySortDropdown';
 import {SalonCard} from './SalonCard';
@@ -22,6 +22,7 @@ export function DirectoryPage({approvedSalons,approvedSalonsLoading,approvedSalo
  },[filters.category]);
  const [day,setDay]=useState<'today'|'tomorrow'|null>(null);
  const [retry,setRetry]=useState(0);
+ const [filtersOpen,setFiltersOpen]=useState(false);
  const ids=rows.map(salon=>salon.id);
  const slots=useCatalogAvailability(ids,day,retry);
  const checking=!!day&&!!ids.length&&slots===undefined;
@@ -50,7 +51,11 @@ export function DirectoryPage({approvedSalons,approvedSalonsLoading,approvedSalo
    aria-pressed={day===option} onClick={()=>setDay(current=>current===option?null:option)}>{tx('nextAvailability.'+option)}</Button>)}
   <Button variant="secondary" iconLeft={Bookmark} onClick={()=>onNavigate({name:'favorites'})}>{tx('salonBrowse.favorites')}</Button>
  </div>
- <div className="sk-catalog-controls"><div><label><input type="checkbox" checked={Boolean(filters.unisexOnly)} onChange={event=>onFiltersChange({...filters,unisexOnly:event.target.checked})}/>{tx('directory.m5a18af6b5d')}</label><label><input type="checkbox" checked={filters.onlyOpenNow} onChange={event=>onFiltersChange({...filters,onlyOpenNow:event.target.checked})}/>{tx('directory.mdf0c947f98')}</label>{active&&<Button variant="ghost" iconOnly iconLeft={RotateCcw} aria-label={tx('directory.md4433092e1')} onClick={resetFilters}/>}</div><div className="sk-catalog-sort"><label id="directory-sort-label" htmlFor="directory-sort">{tx('directory.m544ecff7c3')}</label><DirectorySortDropdown value={filters.sortBy} onChange={sortBy=>onFiltersChange({...filters,sortBy})}/></div></div>
+ <div className="tirmo-directory-mobile-filters">
+  <Button variant="secondary" iconLeft={SlidersHorizontal} aria-expanded={filtersOpen} aria-controls="directory-extra-filters"
+    onClick={()=>setFiltersOpen(open=>!open)}>{tx('discoveryRefresh.filters')}</Button>
+ </div>
+ <div id="directory-extra-filters" className="sk-catalog-controls" data-mobile-open={filtersOpen}><div><label><input type="checkbox" checked={Boolean(filters.unisexOnly)} onChange={event=>onFiltersChange({...filters,unisexOnly:event.target.checked})}/>{tx('directory.m5a18af6b5d')}</label><label><input type="checkbox" checked={filters.onlyOpenNow} onChange={event=>onFiltersChange({...filters,onlyOpenNow:event.target.checked})}/>{tx('directory.mdf0c947f98')}</label>{active&&<Button variant="ghost" iconOnly iconLeft={RotateCcw} aria-label={tx('directory.md4433092e1')} onClick={resetFilters}/>}</div><div className="sk-catalog-sort"><label id="directory-sort-label" htmlFor="directory-sort">{tx('directory.m544ecff7c3')}</label><DirectorySortDropdown value={filters.sortBy} onChange={sortBy=>onFiltersChange({...filters,sortBy})}/></div></div>
  <section id="sk-catalog-results" tabIndex={-1} aria-label={tx('directory.m02af8d4431')} aria-busy={approvedSalonsLoading||deferred!==filters||checking}>
  <div className="tirmo-directory-results-heading">{showCount&&<span aria-live="polite">{tx('directory.found',{count:visibleRows.length})}</span>}<small>{tx('discoveryRefresh.approvedOnly')}</small></div>
  {approvedSalonsError?<div className="sk-alert" role="alert">{systemText(approvedSalonsError)}</div>:approvedSalonsLoading?<div className="sk-salon-grid" role="status" aria-label={tx('directory.md6521ca9e2')}>{[0,1,2,3,4,5].map(i=><div className="sk-card-skeleton" key={i} aria-hidden="true"><div className="sb-skeleton"/><span className="sb-skeleton"/><span className="sb-skeleton"/></div>)}</div>:checking?<p role="status">{tx('nextAvailability.checking')}</p>:failed?<div className="sk-empty" role="alert"><p>{tx('nextAvailability.unavailable')}</p><Button variant="secondary" onClick={()=>setRetry(n=>n+1)}>{tx('nextAvailability.retry')}</Button></div>:visibleRows.length?<div className="sk-salon-grid" data-testid="approved-salon-directory-grid">{pageRows.map((salon,index)=>{const nextSlot=(day?slots:previewSlots)?.get(salon.id);return <SalonCard key={salon.id} salon={salon} index={index} discoveryCard nextSlot={nextSlot} onOpenSalon={onOpenSalon}/>;})}</div>:<div className="sk-empty"><Store size={32}/><h2>{tx(day&&rows.length?'nextAvailability.empty':real.length?'directory.m698ed93e22':'directory.m3644b42cb6')}</h2>{active&&<Button variant="secondary" onClick={resetFilters}>{tx('directory.md4433092e1')}</Button>}</div>}
