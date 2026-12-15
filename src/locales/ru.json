@@ -1,4 +1,5 @@
 {
+  "registrationAgeRequired": "Укажите ваш возраст.",
   "registrationPasswordLevels": {"0":"—","1":"Очень слабый","2":"Слабый","3":"Средний","4":"Достаточно сильный","5":"Сильный"},
   "registrationPasswordStrength": "Надёжность пароля",
   "registrationCredentials": {"birthDate":"Дата рождения","selectBirthDate":"Выберите дату рождения","month":"Месяц","year":"Год","close":"Закрыть","minimumAge":"Для регистрации вам должно быть не менее 15 лет.","passwordTitle":"Требования к паролю","done":"Выполнено","pending":"Ожидается","showPassword":"Показать пароль","hidePassword":"Скрыть пароль","passwordInvalid":"Введите не менее 8 символов, включая заглавную букву, цифру и специальный символ.","passwordRules":{"length":"Не менее 8 символов","uppercase":"Одна заглавная буква","digit":"Одна цифра","symbol":"Один специальный символ"}},

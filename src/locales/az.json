@@ -1,4 +1,5 @@
 {
+  "registrationAgeRequired": "Yaşınızı daxil edin.",
   "registrationPasswordLevels": {"0":"—","1":"Çox zəif","2":"Zəif","3":"Orta","4":"Orta güclü","5":"Güclü"},
   "registrationPasswordStrength": "Şifrənin gücü",
   "registrationCredentials": {"birthDate":"Doğum tarixi","selectBirthDate":"Doğum tarixinizi seçin","month":"Ay","year":"İl","close":"Bağla","minimumAge":"Qeydiyyat üçün ən azı 15 yaşınız olmalıdır.","passwordTitle":"Şifrə tələbləri","done":"Tamamlandı","pending":"Gözlənilir","showPassword":"Şifrəni göstər","hidePassword":"Şifrəni gizlət","passwordInvalid":"Şifrə ən azı 8 simvol, bir böyük hərf, bir rəqəm və bir xüsusi simvol içərməlidir.","passwordRules":{"length":"Ən azı 8 simvol","uppercase":"Bir böyük hərf","digit":"Bir rəqəm","symbol":"Bir xüsusi simvol"}},

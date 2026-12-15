@@ -6,6 +6,8 @@ test('registration validates both roles without accepting malformed or unbounded
  assert.equal(validateEmailRegistration(input,false),null);assert.equal(validateEmailRegistration(input,true),null);
  for(const patch of [{password:'123'},{phone:'abc'},{phone:'+99450123456'},{email:'invalid'},{email:'aysel@example.com'},{email:'aysel@gmail.com.example.com'},{displayName:''},{displayName:'JAJAJ Məmmədova'},{firstName:'Aysel',lastName:''},{age:'14'},{age:'121'},{age:''}])assert.ok(validateEmailRegistration({...input,...patch},false));
  assert.equal(validateEmailRegistration({...input,email:'aysel@example.com'},false,true),null);
+ assert.equal(validateEmailRegistration({...input,age:''},false),'Yaşınızı daxil edin.');
+ assert.equal(validateEmailRegistration({...input,age:'14'},false),'15–120 arası yaş seçin.');
  for(const patch of [{categories:[]},{categories:['invalid']},{categories:['barber','barber']},{businessPhone:'+123456789'},{servicePrice:'NaN'},{servicePrice:'0'},{serviceDuration:'3'},{serviceDuration:'45.5'},{district:'a'},{description:'short'}])assert.ok(validateEmailRegistration({...input,...patch} as EmailRegistrationInput,true));
 });
 test('registration computes exact age and enforces each new password requirement',()=>{

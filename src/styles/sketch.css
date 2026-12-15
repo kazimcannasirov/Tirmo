@@ -95,9 +95,10 @@ html[lang] .sb-app-shell[data-layout=sketch] .sb-ui-button[data-full-width]{widt
 .tirmo-registration-email:focus-within .tirmo-registration-domains{display:grid;}
 .tirmo-registration-domains button{padding:10px 12px;text-align:start;color:var(--text);font-size:14px;border-radius:6px;overflow-wrap:anywhere;}
 .tirmo-registration-domains button:is(:hover,:focus-visible){background:var(--bg-sand);}
-.tirmo-registration-phone{position:relative;display:block;}
-.tirmo-registration-prefix{position:absolute;inset-inline-start:12px;inset-block:0;display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px;pointer-events:none;}
-.sk-registration-form .sb-email-field .tirmo-registration-phone input{padding-inline-start:84px;}
+.tirmo-registration-phone{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;min-width:0;padding-inline:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
+.tirmo-registration-phone:focus-within{border-color:var(--ink);}
+.tirmo-registration-prefix{display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px;}
+.sk-registration-form .sb-email-field .tirmo-registration-phone input{border:0;outline:none;padding:8px 0;background:transparent;}
 .tirmo-birth-trigger{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:start;font-size:15px;}
 .tirmo-birth-trigger svg{color:var(--accent);flex:none;}
 .tirmo-birth-chevron{margin-inline-start:auto;}

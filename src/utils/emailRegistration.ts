@@ -56,6 +56,7 @@ export function validateEmailRegistration(input:EmailRegistrationInput,owner:boo
  if(!created&&!REGISTRATION_EMAIL_DOMAINS.some(domain=>input.email.trim().toLowerCase().endsWith('@'+domain)))return tx('registrationDetails.invalidDomain');
  if(!/^\+994\d{9}$/.test(input.phone))return tx('registrationDetails.invalidPhone');
  const age=registrationAge(input);
+ if(!owner&&!input.birthDate&&!input.age?.trim())return tx('registrationAgeRequired');
  if(!owner&&(age===undefined||age<MIN_REGISTRATION_AGE||age>MAX_REGISTRATION_AGE))return tx('registrationDetails.invalidAge');
  if(!created&&!Object.values(REGISTRATION_PASSWORD_RULES).every(check=>check(input.password)))return tx('registrationCredentials.passwordInvalid');
  if(owner){

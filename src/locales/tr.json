@@ -1,4 +1,5 @@
 {
+  "registrationAgeRequired": "Yaşınızı girin.",
   "registrationPasswordLevels": {"0":"—","1":"Çok zayıf","2":"Zayıf","3":"Orta","4":"Orta güçlü","5":"Güçlü"},
   "registrationPasswordStrength": "Şifre gücü",
   "registrationCredentials": {"birthDate":"Doğum tarihi","selectBirthDate":"Doğum tarihinizi seçin","month":"Ay","year":"Yıl","close":"Kapat","minimumAge":"Kayıt olmak için en az 15 yaşında olmalısınız.","passwordTitle":"Şifre gereksinimleri","done":"Tamamlandı","pending":"Bekleniyor","showPassword":"Şifreyi göster","hidePassword":"Şifreyi gizle","passwordInvalid":"Şifre en az 8 karakter, bir büyük harf, bir rakam ve bir özel karakter içermelidir.","passwordRules":{"length":"En az 8 karakter","uppercase":"Bir büyük harf","digit":"Bir rakam","symbol":"Bir özel karakter"}},

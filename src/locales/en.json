@@ -1,4 +1,5 @@
 {
+  "registrationAgeRequired": "Enter your age.",
   "registrationPasswordLevels": {"0":"—","1":"Very weak","2":"Weak","3":"Medium","4":"Moderately strong","5":"Strong"},
   "registrationPasswordStrength": "Password strength",
   "registrationCredentials": {"birthDate":"Date of birth","selectBirthDate":"Select your date of birth","month":"Month","year":"Year","close":"Close","minimumAge":"You must be at least 15 to register.","passwordTitle":"Password requirements","done":"Complete","pending":"Pending","showPassword":"Show password","hidePassword":"Hide password","passwordInvalid":"Use at least 8 characters, one uppercase letter, one digit and one special character.","passwordRules":{"length":"At least 8 characters","uppercase":"One uppercase letter","digit":"One digit","symbol":"One special character"}},
