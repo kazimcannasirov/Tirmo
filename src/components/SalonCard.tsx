@@ -74,7 +74,7 @@ function DiscoveryCard({salon,onOpenSalon,nextSlot,backdropOnly}:Pick<Props,'sal
    {accepting===false&&<p className="tirmo-card-no-photo">{tx('bookingExperience.phoneOnly')}</p>}
    {accepting!==false&&(nextSlotHref?<a className="tirmo-card-next-slot" href={nextSlotHref}>{nextSlotContent}<ArrowRight size={16} aria-hidden="true"/></a>
      :nextSlotContent&&<p className="tirmo-card-next-slot">{nextSlotContent}</p>)}
-   <footer>{!photo&&!ready&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<Button as="a" href={profileHref} className="tirmo-card-view" variant="secondary" aria-label={tx('salon.mb4f2f1dcea',{v0:salon.name})}>{tx('discoveryRefresh.viewSalon')}</Button></footer>
+   <footer>{!photo&&!ready&&<SalonFavoriteButton salonId={salon.id} salonName={salon.name}/>}<Button as="a" href={profileHref} className="tirmo-card-view" variant="primary" aria-label={tx('salon.mb4f2f1dcea',{v0:salon.name})}>{tx('discoveryRefresh.viewSalon')}</Button></footer>
   </div>
  </article>;
 }

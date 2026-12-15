@@ -576,14 +576,23 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
   margin: 0 auto 16px;
   place-items: center;
   border-radius: 20px;
-  color: var(--accent);
-  background: var(--bg-sand);
+  color: #fff;
+  background: #287047;
+  box-shadow: 0 0 0 5px rgb(40 112 71 / .15);
 }
 
 .tirmo-verification-dialog > p {
   margin: 10px 0 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.tirmo-verification-dialog > [role="status"] {
+  margin-top: 16px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #287047 14%, var(--card));
+  color: var(--text);
 }
 
 .tirmo-verification-actions {
