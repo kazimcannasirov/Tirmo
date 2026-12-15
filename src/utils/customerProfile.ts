@@ -135,6 +135,7 @@ export function parseHashToAppView(hash: string): AppView {
   if (normalized === '#favorilerim') return {name:'favorites'};
   if (normalized === '#salonlar') return { name: 'directory' };
   if (normalized === '#salon-qeydiyyati') return { name: 'registerSalon' };
+  if (normalized === '#salon-sahibleri') return { name: 'forSalonOwners' };
   if (normalized === '#sahib-xosgeldin') return {name:'ownerWelcome'};
   if (normalized === '#sahib-paneli') return {name:'ownerDashboard'};
   if (normalized === '#salonlarim') return { name: 'mySalons' };
@@ -195,6 +196,8 @@ export function appViewToHash(view: AppView): string {
       ].filter(Boolean).join('&');
       return `#salon/${encodeURIComponent(view.salonSlug)}${params?`?${params}`:''}`;
     }
+    case 'forSalonOwners':
+      return '#salon-sahibleri';
     case 'registerSalon':
       return '#salon-qeydiyyati';
     case 'ownerWelcome':

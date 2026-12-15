@@ -26,6 +26,7 @@ import { extractLocationOptions } from './utils/salonFilters';
 
 const UiKitPage=lazy(()=>import('./components/UiKitPage').then(module=>({default:module.UiKitPage})));
 const AboutPage = lazy(() => import('./components/AboutPage').then(module => ({ default: module.AboutPage })));
+const SalonOwnersPage = lazy(() => import('./components/SalonOwnersPage').then(module => ({ default: module.SalonOwnersPage })));
 const AdminDashboardPage = lazy(() => import('./components/AdminDashboardPage').then(module => ({ default: module.AdminDashboardPage })));
 const CustomerProfilePage = lazy(() => import('./components/CustomerProfilePage').then(module => ({ default: module.CustomerProfilePage })));
 const DirectoryPage = lazy(() => import('./components/DirectoryPage').then(module => ({ default: module.DirectoryPage })));
@@ -235,6 +236,7 @@ function SalonBookShell() {
         {currentView.name==='favorites'&&<FavoriteSalonsPage salons={publicSalons} loading={approvedSalonsLoading} error={approvedSalonsError}
           onOpenSalon={handleOpenSalon} onBrowse={()=>handleNavigate({name:'directory'})}/>}
 
+        {currentView.name === 'forSalonOwners' && <SalonOwnersPage />}
         {currentView.name === 'registerSalon' && (
           <SalonRegistrationPage onNavigate={handleNavigate} />
         )}

@@ -45,7 +45,7 @@ function MegaNavigation({mobile=false,showOwner=false,active,onNavigate,onSectio
    {SALON_CATEGORY_OPTIONS.map(category=><Button key={category.value} variant="ghost" iconLeft={SALON_CATEGORY_ICONS[category.value]} onClick={()=>action(()=>onNavigate({name:'directory',initialCategory:category.value}))}>{category.label}</Button>)}
   </>},
   {id:'owners',label:tx('navHero.owners'),active:['salon-owners'],content:<>
-   <Button variant="ghost" iconLeft={Info} onClick={()=>action(()=>onSection('salon-owners'))}>{tx('navHero.owners')}</Button>
+   <Button variant="ghost" iconLeft={Info} onClick={()=>action(()=>onNavigate({name:'forSalonOwners'}))}>{tx('navHero.owners')}</Button>
    <Button variant="ghost" iconLeft={Store} onClick={()=>action(()=>onNavigate({name:'registerSalon'}))}>{tx('nav.m776d1595ef')}</Button>
    <Button variant="ghost" iconLeft={UserRound} onClick={()=>action(()=>onNavigate({name:'ownerDashboard'}))}>{tx('bookingExperience.ownerSignIn')}</Button>
   </>},

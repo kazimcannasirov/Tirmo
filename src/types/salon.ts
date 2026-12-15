@@ -245,6 +245,7 @@ export type AppView =
   | { name: 'profile'; salonSlug: string; initialDateIso?: string; initialTime?: string; initialServiceId?: string; initialStaffId?: string; repeat?: Pick<BookingRecord,'id'|'serviceIds'|'staffId'> }
   | { name: 'favorites' }
   | { name: 'registerSalon' }
+  | { name: 'forSalonOwners' }
   | { name: 'mySalons' }
   | { name: 'ownerWelcome'; submission?: {uid:string;salonId:string;salonName:string;displayName?:string;status?:SalonApprovalStatus} }
   | { name: 'ownerDashboard' }
