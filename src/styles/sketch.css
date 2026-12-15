@@ -605,3 +605,22 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
 .sk-unified-auth .sk-auth-tabs button {
   min-height: 44px;
 }
+
+.sk-login-form .sk-remember-session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+.sk-login-form .sk-remember-session input[type="checkbox"] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}

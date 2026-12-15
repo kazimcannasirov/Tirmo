@@ -171,6 +171,7 @@ function SalonBookShell() {
 
         {(showEntrance || currentView.name === 'directory') && (
           <DirectoryPage
+            backdropOnly={showEntrance}
             approvedSalons={publicSalons}
             approvedSalonsLoading={approvedSalonsLoading}
             approvedSalonsError={approvedSalonsError}

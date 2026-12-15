@@ -38,7 +38,7 @@ interface FirebaseContextValue {
   ownerSalons: Salon[];
   ownerSalonsLoading: boolean;
   ownerSalonsError: string | null;
-  signIn: () => Promise<User | null>;
+  signIn: (remember?: boolean) => Promise<User | null>;
   signOut: () => Promise<void>;
   updateProfile: (input: {
     displayName: string;
@@ -191,11 +191,11 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     };
   }, [authReady, user]);
 
-  const handleSignIn = useCallback(async (): Promise<User | null> => {
+  const handleSignIn = useCallback(async (remember?: boolean): Promise<User | null> => {
     setAuthError(null);
     setAuthActionLoading(true);
     try {
-      const result = await signInWithGoogle();
+      const result = await signInWithGoogle(remember);
       return result.user;
     } catch (err) {
       setAuthError(mapFirebaseAuthErrorAz(err));

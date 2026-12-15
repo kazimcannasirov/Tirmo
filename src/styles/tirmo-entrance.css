@@ -27,22 +27,21 @@ html[data-theme=dark] .tirmo-entrance {
   --entrance-mark: url('/brand/tirmo-mark-light.svg');
 }
 .tirmo-entrance-actions {
-  position: absolute;
-  inset-block-start: max(16px, env(safe-area-inset-top));
-  inset-inline-end: max(20px, env(safe-area-inset-right));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 8px;
-  z-index: 1;
 }
 .tirmo-entrance-actions button {
   padding-inline: 14px;
   min-height: 44px;
   border-radius: 999px;
-  color: inherit;
 }
 .tirmo-entrance-actions .tirmo-entrance-login {
   border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
   font-weight: 600;
 }
 .tirmo-entrance-content {
@@ -124,11 +123,10 @@ html[data-theme=dark] .tirmo-entrance {
   font-weight: 600;
 }
 .tirmo-entrance-browse:hover { background: #365e49; }
-.tirmo-entrance-browse[data-leaving=true] svg {
-  animation: tirmo-entrance-arrow 260ms var(--motion-ease) both;
+.tirmo-entrance-content[data-leaving=true] {
+  animation: tirmo-entrance-exit 230ms ease-in both;
 }
 .tirmo-entrance :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.tirmo-entrance-greeting:focus-within { animation: none; }
 @keyframes tirmo-entrance-open {
   from { transform: rotateY(0); }
   to { transform: rotateY(var(--entrance-turn)); }
@@ -137,13 +135,12 @@ html[data-theme=dark] .tirmo-entrance {
   0%, 78% { opacity: 1; }
   100% { opacity: 0; visibility: hidden; }
 }
-@keyframes tirmo-entrance-arrow {
-  45% { translate: 4px 0; }
-  to { translate: 9px 0; opacity: 0; }
+@keyframes tirmo-entrance-exit {
+  to { opacity: 0; transform: translateY(-4px); }
 }
 @keyframes tirmo-entrance-greet {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; visibility: hidden; }
+  to { opacity: 1; visibility: visible; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tirmo-entrance-brand { display: none; }

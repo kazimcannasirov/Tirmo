@@ -1,21 +1,21 @@
 import {parseCustomerAge} from '../utils/customerProfile';
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,reload,updateProfile,type User} from 'firebase/auth';
 import {doc,getDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
-import {auth,db,waitForAuthPersistence} from '../firebase';
+import {auth,db,configureAuthPersistence} from '../firebase';
 import {buildInitialCustomerProfilePayload} from '../utils/customerProfile';
 import {buildNewSalonCreatePayload,DEFAULT_WORKING_HOURS,type SalonRegistrationDraft} from '../utils/salonRegistration';
 import {validateEmailRegistration,type EmailRegistrationInput} from '../utils/emailRegistration';
 import {tx,i18n} from '../i18n/core';
 import {DATA} from '../i18n/dataValues';
-export async function loginWithEmail(email:string,password:string){await waitForAuthPersistence();return (await signInWithEmailAndPassword(auth,email.trim(),password)).user;}
+export async function loginWithEmail(email:string,password:string,remember:boolean){await configureAuthPersistence(remember);return (await signInWithEmailAndPassword(auth,email.trim(),password)).user;}
 export async function createEmailAccount(input:EmailRegistrationInput,owner:boolean):Promise<User>{
  const error=validateEmailRegistration(input,owner);if(error)throw Error(error);
- await waitForAuthPersistence();const {user}=await createUserWithEmailAndPassword(auth,input.email.trim(),input.password);
+ await auth.authStateReady();const {user}=await createUserWithEmailAndPassword(auth,input.email.trim(),input.password);
  await updateProfile(user,{displayName:input.displayName.trim()}).catch(()=>{/* Firestore keeps the submitted name if Auth profile update is unavailable. */});
  return user;
 }
 export async function sendAccountVerification(){if(!auth.currentUser)throw Error(tx('emailAccount.failed'));auth.languageCode=i18n.resolvedLanguage??'az';await sendEmailVerification(auth.currentUser);}
-export async function resetAccountPassword(email:string){await waitForAuthPersistence();auth.languageCode=i18n.resolvedLanguage??'az';await sendPasswordResetEmail(auth,email.trim());}
+export async function resetAccountPassword(email:string){await auth.authStateReady();auth.languageCode=i18n.resolvedLanguage??'az';await sendPasswordResetEmail(auth,email.trim());}
 export async function completeEmailRegistration(input:EmailRegistrationInput,owner:boolean){
  const user=auth.currentUser;if(!user)throw Error(tx('emailAccount.failed'));
  await reload(user);if(!user.emailVerified)throw Error(tx('emailAccount.verifyFirst'));await user.getIdToken(true);

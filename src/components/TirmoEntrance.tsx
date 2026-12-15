@@ -13,7 +13,7 @@ export function TirmoEntrance({name, onDismiss, onBrowse, onLogin}: {
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const reducedMotion = useMotionPreference();
-  const [leaving, setLeaving] = useState(false);
+  const [destination, setDestination] = useState<'browse'|'login'|null>(null);
   const [doorsFinished, setDoorsFinished] = useState(false);
 
   useEffect(() => {
@@ -28,21 +28,24 @@ export function TirmoEntrance({name, onDismiss, onBrowse, onLogin}: {
     onDismiss();
   };
 
-  const finishBrowse = () => {
+  const finish = (target:'browse'|'login') => {
     dismiss();
-    onBrowse();
+    if (target === 'login') onLogin?.();
+    else onBrowse();
+  };
+
+  const choose = (target:'browse'|'login') => {
+    if (destination) return;
+    if (reducedMotion) finish(target);
+    else setDestination(target);
   };
 
   return (
     <dialog ref={dialogRef} className="tirmo-entrance" aria-labelledby="tirmo-entrance-title"
-      onCancel={event => { event.preventDefault(); if (!leaving) dismiss(); }}>
-      <div className="tirmo-entrance-actions">
-        <button type="button" className="tirmo-entrance-skip" disabled={leaving} onClick={dismiss}>{tx('entrance.skip')}</button>
-        {onLogin && <button type="button" className="tirmo-entrance-login"
-          disabled={leaving}
-          onClick={() => { dismiss(); onLogin(); }}>{tx('emailAccount.login')}</button>}
-      </div>
-      <div className="tirmo-entrance-content">
+      onCancel={event => { event.preventDefault(); if (!destination) dismiss(); }}>
+      <div className="tirmo-entrance-content" data-leaving={Boolean(destination)} onAnimationEnd={event=>{
+        if(destination&&event.target===event.currentTarget&&event.animationName==='tirmo-entrance-exit')finish(destination);
+      }}>
         {!reducedMotion && !doorsFinished && <div className="tirmo-entrance-brand" aria-hidden="true"
           onAnimationEnd={event => {
             if (event.target === event.currentTarget) setDoorsFinished(true);
@@ -55,13 +58,12 @@ export function TirmoEntrance({name, onDismiss, onBrowse, onLogin}: {
         </div>}
         <div className="tirmo-entrance-greeting">
           <h1 id="tirmo-entrance-title">{name ? tx('entrance.named', {name}) : tx('entrance.guest')}</h1>
-          <button type="button" className="tirmo-entrance-browse" aria-disabled={leaving} data-leaving={leaving}
-            onClick={() => { if (reducedMotion) finishBrowse(); else setLeaving(true); }}>
-            {tx('entrance.browse')} <ArrowRight size={17} aria-hidden="true"
-              onAnimationEnd={event => {
-                if (leaving && event.animationName === 'tirmo-entrance-arrow') finishBrowse();
-              }}/>
-          </button>
+          <div className="tirmo-entrance-actions">
+            <button type="button" className="tirmo-entrance-browse" aria-disabled={Boolean(destination)}
+              onClick={()=>choose('browse')}>{tx('entrance.browse')} <ArrowRight size={17} aria-hidden="true"/></button>
+            {onLogin&&<button type="button" className="tirmo-entrance-login" aria-disabled={Boolean(destination)}
+              onClick={()=>choose('login')}>{tx('emailAccount.login')}</button>}
+          </div>
         </div>
       </div>
     </dialog>

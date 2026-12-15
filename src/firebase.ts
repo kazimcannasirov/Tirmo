@@ -4,6 +4,7 @@ import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   browserLocalPersistence,
+  browserSessionPersistence,
   getAuth,
   setPersistence,
   signInWithPopup,
@@ -24,11 +25,10 @@ if (useEmulators) {
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
 }
 
-const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(
-  () => {
-    // Browser environments without IndexedDB/localStorage fall back automatically
-  }
-);
+export async function configureAuthPersistence(remember: boolean) {
+  await auth.authStateReady();
+  await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -85,13 +85,12 @@ export function handleFirestoreError(
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export async function signInWithGoogle() {
-  await persistenceReady;
+export async function signInWithGoogle(remember?: boolean) {
+  if (remember !== undefined) await configureAuthPersistence(remember);
+  else await auth.authStateReady();
   return signInWithPopup(auth, googleProvider);
 }
 
 export async function signOutUser() {
   return signOut(auth);
 }
-
-export async function waitForAuthPersistence(){await persistenceReady;}
