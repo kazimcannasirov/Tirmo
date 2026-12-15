@@ -90,9 +90,10 @@ service cloud.firestore {
         'rating', 'reviewCount', 'startingPriceAzn', 'isOpenNow', 'todayHours',
         'isFeatured', 'coverImageKey', 'highlights', 'workingHours',
         'services', 'staff', 'availableDates', 'availableTimeSlots',
-        'cancellationNoticeHours', 'createdAt', 'updatedAt'
+        'cancellationNoticeHours', 'requestedPlan', 'createdAt', 'updatedAt'
       ]) &&
       (!('cancellationNoticeHours' in data) || data.cancellationNoticeHours in [0, 1, 2, 6, 24]) &&
+      (!('requestedPlan' in data) || data.requestedPlan in ['lite', 'pro']) &&
       isValidId(data.id) &&
       data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 140 &&
       isValidId(data.tenantId) &&
@@ -123,7 +124,7 @@ service cloud.firestore {
       data.workingHours is list && data.workingHours.size() >= 1 && data.workingHours.size() <= 7 && data.workingHours[0] is map &&
       data.services is list && data.services.size() >= 1 && data.services.size() <= 20 && data.services[0] is map &&
       (!('isActive' in data.services[0]) || data.services[0].isActive is bool) &&
-      data.staff is list && data.staff.size() <= 20 && (
+      data.staff is list && data.staff.size() <= (data.get('requestedPlan', 'pro') == 'lite' ? 3 : 20) && (
         data.staff.size() == 0 || (
           data.staff[0] is map &&
           (!('isActive' in data.staff[0]) || data.staff[0].isActive is bool) &&
@@ -173,6 +174,13 @@ service cloud.firestore {
         changed.hasOnly(['staff','updatedAt']) && changed.hasAny(['staff']) &&
         data.staff is list && data.staff.size() == before.staff.size() &&
         data.updatedAt == request.time
+      ) || (
+        isBookingBackend() && isValidId(salonId) &&
+        before.approvalStatus == 'approved' &&
+        changed.hasOnly(['rating','reviewCount','updatedAt']) &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.reviewCount is int && data.reviewCount == before.reviewCount + 1 &&
+        data.updatedAt == request.time
       );
     }
 
@@ -200,7 +208,7 @@ service cloud.firestore {
         'uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'uid', 'displayName', 'email', 'photoURL', 'phone', 'role', 'createdAt', 'updatedAt'
+        'uid', 'displayName', 'email', 'photoURL', 'phone', 'age', 'role', 'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.uid) &&
       data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
@@ -208,6 +216,7 @@ service cloud.firestore {
       data.photoURL is string && data.photoURL.size() <= 500 &&
       (data.photoURL == '' || data.photoURL.matches('^https://.*')) &&
       (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+      (!('age' in data) || (data.age is int && data.age >= 0)) &&
       data.role in ['customer', 'salon_owner'] &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
@@ -253,17 +262,16 @@ service cloud.firestore {
         allow list: if isValidId(salonId);
 
         allow create: if (
-          isEmailVerified() &&
+          isBookingBackend() &&
           isValidId(salonId) &&
           isValidId(reviewId) &&
           isValidReview(incoming()) &&
           incoming().id == reviewId &&
           incoming().bookingId == reviewId &&
           incoming().salonId == salonId &&
-          incoming().authorUid == request.auth.uid &&
           incoming().createdAt == request.time &&
           get(/databases/$(database)/documents/salons/$(salonId)).data.approvalStatus == 'approved' &&
-          get(/databases/$(database)/documents/bookings/$(reviewId)).data.customerUid == request.auth.uid &&
+          get(/databases/$(database)/documents/bookings/$(reviewId)).data.customerUid == incoming().authorUid &&
           get(/databases/$(database)/documents/bookings/$(reviewId)).data.salonId == salonId &&
           get(/databases/$(database)/documents/bookings/$(reviewId)).data.status == 'completed'
         );
@@ -330,6 +338,13 @@ service cloud.firestore {
       allow read, write: if isBookingBackend();
     }
 
+    match /customerScores/{userId} {
+      allow get: if isValidId(userId) && (isBookingBackend() || (isEmailVerified() && request.auth.uid == userId));
+      allow create, update: if isBookingBackend() && isValidId(userId) &&
+        incoming().keys().hasOnly(['score']) && incoming().score is number &&
+        incoming().score >= 0 && incoming().score <= 5;
+    }
+
     match /slotLocks/{lockId} {
       // Public occupancy has no customer/contact/price fields; absent locks stay readable.
       allow get: if isSignedIn() && isValidId(lockId) && (
@@ -365,6 +380,8 @@ service cloud.firestore {
         request.auth.uid == userId &&
         isValidUserProfile(incoming()) &&
         incoming().uid == userId &&
+        incoming().email == request.auth.token.email &&
+        (!('age' in incoming()) || (incoming().age >= 15 && incoming().age <= 120)) &&
         (incoming().role == 'customer' || (
           incoming().role == 'salon_owner' &&
           !exists(/databases/$(database)/documents/salons/$(userId)) &&

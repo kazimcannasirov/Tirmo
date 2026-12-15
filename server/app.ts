@@ -17,6 +17,7 @@ export function createApi(config: BackendConfig, gateway = new EpointGateway()) 
     res.set({
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'SAMEORIGIN',
+      'Content-Security-Policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
       'Referrer-Policy': 'strict-origin-when-cross-origin',
     });
     next();

@@ -1,5 +1,5 @@
 import {StaffProfileLinks} from './StaffProfilePage';
-import {CustomerScore,RatingStars,ScoreBadge} from './RatingControls';
+import {RatingStars,ScoreBadge} from './RatingControls';
 import {ShareSheet} from './ShareSheet';
 import {canShareSalon,salonShareUrl} from '../utils/salonSharing';
 import {reputationScore} from '../utils/reputation';
@@ -996,7 +996,6 @@ export function SalonProfilePage({
                         <p className="text-xs text-[color:var(--sb-muted)]">
                           {review.serviceName} · {formatLegacyDateLabel(review.dateLabel)}
                         </p>
-                        {review.authorUid&&<span className="tirmo-review-author-score">{tx('reputation.customerScore')} <CustomerScore uid={review.authorUid}/></span>}
                       </div>
                       <ScoreBadge score={review.rating}/>
                     </div>

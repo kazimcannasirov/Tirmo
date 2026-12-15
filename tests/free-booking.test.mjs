@@ -37,13 +37,13 @@ async function seedSalon(id, data) {
  await db.doc('salons/'+id).set(data);
  const ref=db.doc('salonSubscriptions/'+id);if(!(await ref.get()).exists)await ref.set({salonId:id,ownerUid:data.ownerUid,trialStartedAtIso:new Date().toISOString(),trialEndsAtIso:new Date(Date.now()+14*86400000).toISOString(),paidUntilIso:null});
 }
-async function login(name, verified=true) {
+async function login(name, verified=true, seedProfile=true) {
  const email = `${name}-${randomUUID()}@example.com`;
  const u = await auth.createUser({email,password:'test-password-123',emailVerified:verified});
- await db.doc('users/'+u.uid).set({uid:u.uid,displayName:name,email,phone:'',photoURL:'',role:name==='owner'?'salon_owner':'customer',createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
+ if(seedProfile)await db.doc('users/'+u.uid).set({uid:u.uid,displayName:name,email,phone:'',photoURL:'',role:name==='owner'?'salon_owner':'customer',createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
  const r = await fetch(authOrigin + '/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,password:'test-password-123',returnSecureToken:true})});
  const data = await r.json(); assert.ok(data.idToken,JSON.stringify(data));
- return {uid:u.uid,token:data.idToken};
+ return {uid:u.uid,email,token:data.idToken};
 }
 async function call(name, data, user=users.customer) {
  const r = await fetch(`http://127.0.0.1:${apiPort}/api/booking/${name === 'createBooking' ? 'create' : name === 'rescheduleBooking' ? 'reschedule' : name === 'rescheduleOptions' ? 'reschedule-options' : name === 'createManualBooking' ? 'manual-create' : name === 'manualBookingOptions' ? 'manual-options' : ['salon-approval','salon-access','salon-trial','payment-create','payment-check','salon-review','customer-rating'].includes(name) ? name : 'status'}`,{method:'POST',headers:{'content-type':'application/json',...(user ? {authorization:`Bearer ${user.token}`} : {})},body:JSON.stringify({data})});
@@ -81,6 +81,20 @@ before(async()=>{
  for(let i=0;i<200;i++){const m=apiOutput.match(/TEST_API_PORT=(\d+)/);if(m){apiPort=Number(m[1]);break;}if(apiProcess.exitCode!==null)throw Error(apiOutput);await new Promise(r=>setTimeout(r,50));}
  assert.ok(apiPort,apiOutput);
 
+});
+test('a new profile email must match the verified Firebase identity',async()=>{
+ const user=await login('new-customer',true,false);
+ const root=`projects/${projectId}/databases/${databaseId}/documents`;
+ async function createProfile(email){
+  const fields={uid:{stringValue:user.uid},displayName:{stringValue:'New Customer'},email:{stringValue:email},photoURL:{stringValue:''},role:{stringValue:'customer'}};
+  const response=await fetch(`${firestoreOrigin.origin}/v1/${root}:commit`,{
+   method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${user.token}`},
+   body:JSON.stringify({writes:[{update:{name:`${root}/users/${user.uid}`,fields},currentDocument:{exists:false},updateTransforms:['createdAt','updatedAt'].map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'}))}]})
+  });
+  return response.status;
+ }
+ assert.equal(await createProfile('different@example.com'),403);
+ assert.equal(await createProfile(user.email),200);
 });
 test('authentication and payload tampering are rejected',async()=>{
  await denied(input(),null);await denied(input(),users.unverified);
@@ -794,7 +808,8 @@ test('reputation applies one reduction per completed review and customer cancell
  assert.equal((await call('customer-rating',rating,users.owner)).status,200);
  const expected=amount=>Math.max(0,Math.round((initial-amount)*10)/10);
  assert.equal((await scoreRef.get()).data().score,expected(.3));
- assert.equal((await direct('customerScores/'+users.customer.uid,'GET',null,users.other)).status,200);
+ assert.equal((await direct('customerScores/'+users.customer.uid,'GET',null,users.customer)).status,200);
+ assert.equal((await direct('customerScores/'+users.customer.uid,'GET',null,users.other)).status,403);
  assert.equal((await direct('customerScores/'+users.customer.uid,'PATCH',{score:{integerValue:'5'}},users.customer)).status,403);
  const cancellation=await success(input({salonId:id,appointmentTime:'12:00'}));
  for(let i=0;i<2;i++)assert.equal((await call('updateBookingStatus',{bookingId:cancellation.id,status:'cancelled'})).status,200);

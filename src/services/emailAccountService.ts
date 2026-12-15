@@ -1,10 +1,9 @@
-import {parseCustomerAge} from '../utils/customerProfile';
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,reload,updateProfile,type User} from 'firebase/auth';
 import {doc,getDoc,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {auth,db,configureAuthPersistence} from '../firebase';
 import {buildInitialCustomerProfilePayload} from '../utils/customerProfile';
 import {buildNewSalonCreatePayload,DEFAULT_WORKING_HOURS,type SalonRegistrationDraft} from '../utils/salonRegistration';
-import {validateEmailRegistration,type EmailRegistrationInput} from '../utils/emailRegistration';
+import {registrationAge,validateEmailRegistration,type EmailRegistrationInput} from '../utils/emailRegistration';
 import {tx,i18n} from '../i18n/core';
 import {DATA} from '../i18n/dataValues';
 export async function loginWithEmail(email:string,password:string,remember:boolean){await configureAuthPersistence(remember);return (await signInWithEmailAndPassword(auth,email.trim(),password)).user;}
@@ -20,7 +19,7 @@ export async function completeEmailRegistration(input:EmailRegistrationInput,own
  const user=auth.currentUser;if(!user)throw Error(tx('emailAccount.failed'));
  await reload(user);if(!user.emailVerified)throw Error(tx('emailAccount.verifyFirst'));await user.getIdToken(true);
  // Password is never stored. The form has already validated it before Auth creation.
- const error=validateEmailRegistration({...input,password:'verified-account'},owner);if(error)throw Error(error);
+ const error=validateEmailRegistration(input,owner,true);if(error)throw Error(error);
  if(user.email?.toLowerCase()!==input.email.trim().toLowerCase())throw Error(tx('emailAccount.emailMismatch'));
  const profileRef=doc(db,'users',user.uid);const salonRef=doc(db,'salons',user.uid);
  await runTransaction(db,async transaction=>{
@@ -31,7 +30,7 @@ export async function completeEmailRegistration(input:EmailRegistrationInput,own
    return;
   }
   const initial=buildInitialCustomerProfilePayload({uid:user.uid,displayName:input.displayName,email:user.email});
-  const age=owner?undefined:parseCustomerAge(input.age??'');
+ const age=owner?undefined:registrationAge(input);
   transaction.set(profileRef,{...initial,...(age===undefined?{}:{age}),phone:input.phone.trim(),role:owner?'salon_owner':'customer',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   if(owner){
    if(salon?.exists())throw Error(tx('emailAccount.failed'));

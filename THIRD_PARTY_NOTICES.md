@@ -2,6 +2,8 @@
 
 Tirmo includes Inter, Cormorant Garamond, Fraunces, and Bricolage Grotesque under the SIL Open Font License 1.1. See the original notices in [public/fonts](public/fonts/).
 
+The browser password meter includes zxcvbn 4.4.2. Its [MIT notice](public/zxcvbn-LICENSE.txt) is included in the site distribution.
+
 This inventory includes direct, transitive, development, and platform-specific packages in package-lock.json. The license column records the declaration in the lockfile. Use the license and notice files in each distributed package for its full terms.
 
 1025 entries. Three packages omit the license from the lockfile. Their installed MIT notices are in `fuzzy/LICENSE-MIT`, `limiter/LICENSE.txt`, and `valid-url/LICENSE`.

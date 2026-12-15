@@ -4,7 +4,7 @@ import {Check,ChevronDown} from 'lucide-react';
 import {LANGUAGES,activeLanguage,setLanguage,tx,type Language} from '../i18n';
 import {useSiteLanguage} from '../i18n/react';
 const names:Record<Language,string>={az:'Azərbaycanca',en:'English',ru:'Русский',tr:'Türkçe'};
-function Flag({lang}:{lang:Language}) {
+export function Flag({lang}:{lang:Language}) {
  return <svg viewBox="0 0 30 20" width="24" height="16" aria-hidden="true" className="sb-language-flag">
  {lang==='az'?<><path fill="#00B5E2" d="M0 0h30v7H0z"/><path fill="#EF3340" d="M0 7h30v6H0z"/><path fill="#509E2F" d="M0 13h30v7H0z"/><circle cx="14" cy="10" r="4" fill="#fff"/><circle cx="15.2" cy="9.5" r="3.3" fill="#EF3340"/><path fill="#fff" d="m20 7 .6 1.5 1.5-.1-.9 1.2.9 1.2-1.5-.1-.6 1.5-.5-1.5-1.5.1.9-1.2-.9-1.2 1.5.1z"/></>:lang==='en'?<><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" strokeWidth="4" d="m0 0 30 20M30 0 0 20"/><path stroke="#C8102E" strokeWidth="1.8" d="m0 0 30 20M30 0 0 20"/><path stroke="#fff" strokeWidth="7" d="M15 0v20M0 10h30"/><path stroke="#C8102E" strokeWidth="4" d="M15 0v20M0 10h30"/></>:lang==='ru'?<><path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039A6" d="M0 7h30v6H0z"/><path fill="#D52B1E" d="M0 13h30v7H0z"/></>:<><path fill="#E30A17" d="M0 0h30v20H0z"/><circle cx="12" cy="10" r="5" fill="#fff"/><circle cx="13.2" cy="10" r="4" fill="#E30A17"/><path fill="#fff" d="m18.5 6 1 2.5h2.6L20 10l.8 2.6-2.3-1.6-2.2 1.6.8-2.6-2.1-1.5h2.6z"/></>}
  </svg>;

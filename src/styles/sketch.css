@@ -89,6 +89,54 @@ html[lang] .sb-app-shell[data-layout=sketch] .sb-ui-button[data-full-width]{widt
 .sk-registration-form .sb-email-field textarea{min-height:72px;}
 .sk-registration-form h2{font-size:16px!important;margin-bottom:20px;}
 .sk-customer-registration-fields>section>h2{display:none;}
+.tirmo-registration-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.tirmo-registration-email{position:relative;}
+.tirmo-registration-domains{display:none;position:absolute;inset-inline:0;top:100%;z-index:2;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgb(0 0 0 / .12);}
+.tirmo-registration-email:focus-within .tirmo-registration-domains{display:grid;}
+.tirmo-registration-domains button{padding:10px 12px;text-align:start;color:var(--text);font-size:14px;border-radius:6px;overflow-wrap:anywhere;}
+.tirmo-registration-domains button:is(:hover,:focus-visible){background:var(--bg-sand);}
+.tirmo-registration-phone{position:relative;display:block;}
+.tirmo-registration-prefix{position:absolute;inset-inline-start:12px;inset-block:0;display:flex;align-items:center;gap:6px;color:var(--text);font-size:14px;pointer-events:none;}
+.sk-registration-form .sb-email-field .tirmo-registration-phone input{padding-inline-start:84px;}
+.tirmo-birth-trigger{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:start;font-size:15px;}
+.tirmo-birth-trigger svg{color:var(--accent);flex:none;}
+.tirmo-birth-chevron{margin-inline-start:auto;}
+.tirmo-birth-trigger[aria-expanded=true] .tirmo-birth-chevron{transform:rotate(180deg);}
+.tirmo-birth-calendar{min-width:0;padding:14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;}
+.tirmo-registration-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:8px;color:var(--muted);}
+.tirmo-registration-icon:hover{background:var(--bg-sand);color:var(--text);}
+.tirmo-birth-month-year{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:8px;}
+.tirmo-birth-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:12px;text-align:center;}
+.tirmo-birth-days span{align-self:center;min-height:24px;font-size:11px;color:var(--muted);}
+.tirmo-birth-days button{min-height:36px;border-radius:8px;font-variant-numeric:tabular-nums;}
+.tirmo-birth-days button:not(:disabled):is(:hover,:focus-visible){background:var(--bg-sand);}
+.tirmo-birth-days button[aria-pressed=true]{background:#287047;color:white;}
+.tirmo-birth-days button:disabled{opacity:.35;cursor:default;}
+.tirmo-birth-calendar>p{margin-top:12px;color:var(--muted);font-size:12px;}
+.tirmo-password-control{display:grid;grid-template-columns:minmax(0,1fr);}
+.tirmo-password-control>*{grid-area:1/1;}
+.sk-registration-form .tirmo-password-control input{padding-inline-end:48px;}
+.tirmo-password-control .tirmo-password-eye{position:relative;place-self:center end;margin-inline-end:4px;transform:none;translate:none;}
+.sb-app-shell .tirmo-password-control .tirmo-password-eye:active{scale:1;transform:none;}
+.tirmo-password-eye svg{display:block;pointer-events:none;}
+.tirmo-password-control input::-ms-reveal{display:none;}
+.tirmo-password-rules{display:none;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);}
+.tirmo-registration-password:focus-within .tirmo-password-rules,.tirmo-registration-password[data-filled=true] .tirmo-password-rules{display:block;}
+.tirmo-password-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.tirmo-password-rules p{margin:0;font-weight:600;}
+.tirmo-password-summary>span{color:var(--text);font-weight:600;}
+.tirmo-password-meter{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0 10px;}
+.tirmo-password-meter[data-strength='1']{--meter-fill:#c64b4b;}
+.tirmo-password-meter[data-strength='2']{--meter-fill:#ca6427;}
+.tirmo-password-meter[data-strength='3']{--meter-fill:#b78b18;}
+.tirmo-password-meter[data-strength='4']{--meter-fill:#258985;}
+.tirmo-password-meter[data-strength='5']{--meter-fill:#328452;}
+.tirmo-password-meter>span{height:4px;border-radius:10px;background:var(--line);}
+.tirmo-password-meter>span[data-active=true]{background:var(--meter-fill);}
+.tirmo-password-rules ul{display:grid;gap:6px;margin:0;padding:0;list-style:none;}
+.tirmo-password-rules li{display:flex;align-items:center;gap:8px;color:var(--muted);}
+.tirmo-password-rules li svg{width:15px;flex:none;}
+.tirmo-password-rules li[data-passed=true]{color:var(--accent);}
 .sk-owner-registration-fields{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr);gap:24px;margin-top:26px!important;}
 .sk-owner-registration-fields>section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;}
 .sk-owner-input-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;}
