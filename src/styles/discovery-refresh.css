@@ -332,7 +332,9 @@ html[lang] .sb-app-shell .sb-navhero-menu-extra .tirmo-menu-whatsapp {
 .tirmo-mega-panel > .sb-ui-button > svg { flex: none; }
 .tirmo-mega-nav > details:last-child .tirmo-mega-panel { inset-inline: auto 0; }
 .tirmo-mega-panel .sb-ui-button { justify-content: flex-start; text-align: start; overflow-wrap: anywhere; min-height: 44px; }
-.tirmo-mega-nav.is-mobile { display: grid; gap: 6px; }
+.tirmo-mega-nav.is-mobile { display: grid; gap: 2px; }
+.tirmo-mega-nav.is-mobile > details > summary { justify-content: space-between; }
+.tirmo-mega-nav.is-mobile > details > summary > svg { width: 14px; height: 14px; }
 .tirmo-mega-nav.is-mobile .tirmo-mega-panel { position: static; width: 100%; box-shadow: none; margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .tirmo-mega-nav summary svg { transition: none; } }
 
@@ -413,7 +415,7 @@ html[lang] .sb-app-shell .sb-navhero-menu-extra .tirmo-menu-whatsapp {
   min-width: 0;
 }
 
-html[lang] .sb-app-shell .tirmo-category-more,
+html[lang] .sb-app-shell[data-layout=sketch][data-design=forest] .tirmo-category-scroll .tirmo-category-more,
 .tirmo-mobile-booking-bar {
   display: none;
 }
@@ -424,14 +426,14 @@ html[lang] .sb-app-shell .tirmo-category-more,
 
 @media (max-width: 767px) {
   .tirmo-category-scroll {
-    padding-inline-end: 50px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 6px;
   }
 
-  html[lang] .sb-app-shell .tirmo-category-more {
+  html[lang] .sb-app-shell[data-layout=sketch][data-design=forest] .tirmo-category-scroll .tirmo-category-more {
     display: inline-flex;
-    position: absolute;
-    inset-inline-end: 0;
-    top: 16px;
     background: var(--card);
   }
 

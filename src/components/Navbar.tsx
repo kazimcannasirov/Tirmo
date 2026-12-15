@@ -150,7 +150,7 @@ export const Navbar=memo(function Navbar({currentView,onNavigate,showOwner=false
  <div className="sb-compact-menu-footer">
   <Button variant="ghost" iconLeft={Info} aria-current={currentView.name==='about'?'page':undefined} onClick={()=>navigate({name:'about'})}>{tx('nav.m4b63cc5b24')}</Button>
   {admin&&<Button variant="ghost" iconLeft={ShieldCheck} aria-current={currentView.name==='admin'?'page':undefined} onClick={()=>navigate({name:'admin'})}>{tx('nav.mfccea7edda')}</Button>}
-  <SiteThemeButton/>
+  <SiteThemeButton compact/>
  </div></NavigationPanel>}</AnimatePresence>,menuHost)}</header>;
 });
 import {subscribeProfilePhoto} from '../services/profilePhotoService';

@@ -228,6 +228,8 @@ html[lang] .sb-app-shell[data-layout=sketch] .sb-restored-menu-pages .sb-ui-butt
 .sb-app-shell .sb-navhero-menu-extra{padding-top:6px;margin-top:0;display:flex;flex-wrap:wrap;gap:4px;}
 html[lang] .sb-app-shell[data-layout=sketch] :is(.sb-navhero-menu-extra,.sb-compact-menu-footer) .sb-ui-button{width:auto;min-height:44px;padding:6px 8px;white-space:normal;text-align:start;}
 .sb-compact-menu-footer{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding-top:4px;}
+html[lang] .sb-app-shell[data-layout=sketch][data-design=forest] .sb-compact-menu-footer .tirmo-theme-button{flex:0 0 44px;width:44px;height:44px;min-height:44px;margin-inline-start:auto;padding:0;border-radius:50%;color:var(--muted);}
+.sb-compact-menu-footer .tirmo-theme-icon{display:grid;place-items:center;}
 @media(max-width:1024px){
  html[lang] .sb-app-shell[data-layout=sketch] .sb-account-profile-link{display:none;}
  html[lang] .sb-app-shell[data-layout=sketch] .sb-navhero-menu.sb-container{inset:var(--sk-nav-height,68px) 0 auto;width:100%;max-width:none;max-height:calc(100dvh - var(--sk-nav-height,68px));margin:0;border-radius:0 0 14px 14px;border:0;border-top:1px solid var(--line);padding:10px 14px 14px;box-shadow:0 12px 24px rgb(0 0 0 / .08);}
@@ -588,4 +590,18 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
   display: grid;
   gap: 8px;
   margin-top: 20px;
+}
+
+.sk-unified-auth .sk-auth-card {
+  align-self: start;
+}
+.sk-unified-auth .sk-auth-tabs:first-child {
+  margin-top: 0;
+}
+.sk-auth-card .sk-registration-form > h2.sk-registration-title {
+  font-size: clamp(22px, 2.3vw, 28px) !important;
+  margin: 0 0 8px;
+}
+.sk-unified-auth .sk-auth-tabs button {
+  min-height: 44px;
 }
