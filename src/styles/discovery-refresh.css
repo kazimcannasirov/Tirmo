@@ -1692,11 +1692,11 @@ html[lang] .sb-app-shell svg:is(.lucide-trash,.lucide-trash-2) {
     gap: 12px;
   }
 
-  .tirmo-auth-page .sk-login-form label {
+  .tirmo-auth-page .sk-login-form label:not(.sk-remember-session) {
     gap: 4px;
   }
 
-  .tirmo-auth-page .sk-login-form input {
+  .tirmo-auth-page .sk-login-form input:not([type="checkbox"]) {
     min-height: 44px;
   }
 

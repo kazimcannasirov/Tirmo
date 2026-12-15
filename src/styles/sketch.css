@@ -609,6 +609,8 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
 .sk-login-form .sk-remember-session {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  justify-self: start;
   gap: 8px;
   min-height: 36px;
   margin-top: 6px;
@@ -617,10 +619,12 @@ html[lang] .sb-app-shell[data-layout=sketch] .sk-salon-header-text-only { grid-t
 }
 .sk-login-form .sk-remember-session input[type="checkbox"] {
   appearance: auto;
+  flex: none;
   width: 16px;
   height: 16px;
   min-height: 0;
   padding: 0;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: #287047;
+  cursor: inherit;
 }
